@@ -6,14 +6,44 @@
   <title>Glyph Micrometer</title>
   <!-- Connect the CSS file for page styling -->
   <link rel="stylesheet" href="style.css" />
+  <!-- Connect the JavaScript file with defer so it runs after HTML is parsed -->
+  <script src="game.js" defer></script>
 </head>
 <body>
-  <main class="game-container">
-    <!-- The 2D drawing surface where the game will be rendered -->
-    <canvas id="gameCanvas" width="800" height="500"></canvas>
-  </main>
+  <main class="game-shell">
+    <!-- Basic game title and description -->
+    <header class="game-header">
+      <h1>Glyph Micrometer</h1>
+      <p class="game-subtitle">A 2D precision glyph-measuring and calibration game.</p>
+    </header>
 
-  <!-- Connect the JavaScript file after the canvas so the element is ready -->
-  <script src="game.js"></script>
+    <!-- Basic game information bar -->
+    <section class="game-info" aria-label="Game information">
+      <div class="info-item">
+        <span class="info-label">Stage</span>
+        <span class="info-value">Phase 1 · Checkpoint 2</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Canvas</span>
+        <span class="info-value" id="canvasDimensions">800 × 500</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Status</span>
+        <span class="info-value" id="gameStatus">Connecting...</span>
+      </div>
+    </section>
+
+    <!-- Clean container holding the 2D Canvas -->
+    <section class="canvas-container" aria-label="Game screen">
+      <canvas id="gameCanvas" width="800" height="500">
+        Your browser does not support the HTML5 canvas element.
+      </canvas>
+    </section>
+
+    <!-- Brief overview for players -->
+    <footer class="game-footer">
+      <p>Inspect and measure precision glyphs inside the calibration grid. Gameplay controls will be added in upcoming phases.</p>
+    </footer>
+  </main>
 </body>
 </html>

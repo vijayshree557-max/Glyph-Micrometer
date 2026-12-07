@@ -1,14 +1,12 @@
-// Grab the <canvas> element from index.html and get its 2D drawing context
+// Grab the <canvas> element and info elements from index.html
 const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d");
+const statusElement = document.getElementById("gameStatus");
+const dimensionsElement = document.getElementById("canvasDimensions");
 
 /**
  * Draws the initial Glyph Micrometer game screen.
  */
-function drawInitialScreen() {
-  const width = canvas.width;
-  const height = canvas.height;
-
+function drawInitialScreen(ctx, width, height) {
   // 1. Fill the background
   ctx.fillStyle = "#111827";
   ctx.fillRect(0, 0, width, height);
@@ -62,8 +60,35 @@ function drawInitialScreen() {
 
   ctx.fillStyle = "#94a3b8";
   ctx.font = "16px system-ui, sans-serif";
-  ctx.fillText("Phase 1 - Checkpoint 1: Game Screen Initialized", centerX, centerY + 128);
+  ctx.fillText("Phase 1 - Checkpoint 2: Canvas Container & Info Ready", centerX, centerY + 128);
 }
 
-// Render the screen once the script loads
-drawInitialScreen();
+/**
+ * Initializes the canvas and updates the basic game info on the page.
+ */
+function initGame() {
+  if (!canvas) {
+    return;
+  }
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    if (statusElement) {
+      statusElement.textContent = "Canvas Unsupported";
+    }
+    return;
+  }
+
+  if (dimensionsElement) {
+    dimensionsElement.textContent = `${canvas.width} × ${canvas.height}`;
+  }
+
+  drawInitialScreen(ctx, canvas.width, canvas.height);
+
+  if (statusElement) {
+    statusElement.textContent = "Ready";
+  }
+}
+
+// Start initialization once the script runs
+initGame();
