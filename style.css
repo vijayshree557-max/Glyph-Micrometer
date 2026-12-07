@@ -90,10 +90,11 @@ body {
 /* Style the canvas frame so the game area stands out clearly */
 #gameCanvas {
   display: block;
-  max-width: 100%;
+  width: 100%;
+  max-width: 800px;
   height: auto;
-  background-color: #111827;
-  border: 2px solid #38bdf8;
+  background-color: #e9c99b;
+  border: 2px solid #d99b52;
   border-radius: 8px;
 }
 
