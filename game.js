@@ -93,7 +93,7 @@ const LEVEL_MAP = [
   { number: 5, name: "Timing Challenge", desc: "Calibrate a moving sandstone bridge" },
   { number: 6, name: "Multi-Node Control", desc: "Calibrate 3 ordered bridge nodes" },
   { number: 7, name: "Tide Current", desc: "Three bridges over shifting tide" },
-  { number: 8, name: "Sunken Courtyard", desc: "Deep chasm calibration" },
+  { number: 8, name: "Combined Obstacles", desc: "Wind, tide, timing & 3 bridges" },
   { number: 9, name: "Golden Meridian", desc: "Master vernier precision" },
   { number: 10, name: "Crown of the Micrometer", desc: "Final ancient trial" }
 ];
@@ -444,6 +444,84 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 70, y: 279 }
+  },
+  8: {
+    number: 8,
+    name: "Combined Obstacles",
+    subtitle: "Level 8 · Combined Obstacles — Wind, Tide & Timing",
+    arenaTitle: "LEVEL 8 · COMBINED OBSTACLES",
+    arenaHint: "Objective: B1 (30 mm) · Moving B2 (75 mm) · B3 (60 mm) · Counter Wind & Tide!",
+    objectiveHtml:
+      "Plan across <strong>B1 (30.00 mm)</strong>, <strong>Moving B2 (75.00 mm)</strong>, and <strong>B3 (60.00 mm)</strong> while balancing <strong>desert wind & shifting tide</strong>!",
+    failTip:
+      "Calibrate B1 (30 mm), time Moving B2 (75 mm), and align B3 (60 mm) while countering wind and tide currents.",
+    winMessage:
+      "Remarkable precision! You conquered wind, tide, and timing across all three bridges!",
+    rewardScore: 800,
+    wind: {
+      enabled: true,
+      baseForce: -115,
+      gustAmplitude: 35,
+      gustSpeed: 1.3,
+      drag: 2.9
+    },
+    tide: {
+      enabled: true,
+      maxForce: 135,
+      cycleSpeed: 0.78,
+      drag: 2.9
+    },
+    startPlatform: { x: 24, y: 265, width: 92, height: 235, label: "START" },
+    middlePlatforms: [
+      { x: 224, y: 295, width: 96, height: 205, label: "STEP 1" },
+      { x: 428, y: 315, width: 96, height: 185, label: "OASIS" }
+    ],
+    destPlatform: { x: 632, y: 335, width: 144, height: 165, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 116,
+        width: 108,
+        height: 18,
+        minY: 195,
+        maxY: 295,
+        targetY: 265,
+        targetValue: 30,
+        tolerance: 1.65
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 320,
+        width: 108,
+        height: 18,
+        minY: 270,
+        maxY: 370,
+        targetY: 295,
+        targetValue: 75,
+        tolerance: 1.75,
+        moving: {
+          enabled: true,
+          amplitude: 26,
+          speed: 0.62,
+          windowPx: 15
+        }
+      },
+      {
+        id: 3,
+        label: "B3",
+        x: 524,
+        width: 108,
+        height: 18,
+        minY: 275,
+        maxY: 375,
+        targetY: 315,
+        targetValue: 60,
+        tolerance: 1.65
+      }
+    ],
+    marbleStart: { x: 70, y: 249 }
   }
 };
 
@@ -1288,7 +1366,7 @@ function drawDesertWind(ctx, width) {
   const textW = ctx.measureText(label).width;
   const pillW = textW + 20;
   const pillX = width - 22 - pillW;
-  const pillY = 22;
+  const pillY = level.wind && level.wind.enabled ? 52 : 22;
 
   ctx.fillStyle = "rgba(42, 26, 14, 0.84)";
   ctx.strokeStyle = "#facc15";
@@ -1475,7 +1553,7 @@ function drawTideCurrent(ctx, width, height) {
   const textW = ctx.measureText(label).width;
   const pillW = textW + 20;
   const pillX = width - 22 - pillW;
-  const pillY = 22;
+  const pillY = level.wind && level.wind.enabled ? 52 : 22;
 
   ctx.fillStyle = "rgba(8, 47, 73, 0.88)";
   ctx.strokeStyle = isSlack ? "#facc15" : "#38bdf8";
@@ -1953,25 +2031,23 @@ function updateMarbleMovement(dt) {
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   const wind = level.wind && level.wind.enabled ? level.wind : null;
   const tide = level.tide && level.tide.enabled ? level.tide : null;
-  const activeCurrent = wind || tide;
-  const currentForce = wind
-    ? windState.currentForce
-    : tide
-      ? tideState.currentForce
-      : 0;
+  const hasAmbientCurrent = Boolean(wind || tide);
+  const currentForce =
+    (wind ? windState.currentForce : 0) + (tide ? tideState.currentForce : 0);
+  const currentDrag = Math.max(wind ? wind.drag : 0, tide ? tide.drag : 0);
   const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
 
   if (direction !== 0) {
     arena.hasMovedThisAttempt = true;
     marble.vx += direction * marble.acceleration * dt;
-    if (activeCurrent) {
+    if (hasAmbientCurrent) {
       marble.vx += currentForce * dt;
     }
     marble.vx = Math.max(-marble.maxSpeed, Math.min(marble.maxSpeed, marble.vx));
-  } else if (activeCurrent && arena.hasMovedThisAttempt) {
-    // Gentle ambient wind or tide current pushes the marble sideways once underway
+  } else if (hasAmbientCurrent && arena.hasMovedThisAttempt) {
+    // Combined gentle wind and tide forces push the marble sideways once underway
     marble.vx += currentForce * dt;
-    marble.vx -= marble.vx * activeCurrent.drag * dt;
+    marble.vx -= marble.vx * currentDrag * dt;
     if (Math.abs(marble.vx) < 1) {
       marble.vx = 0;
     }
@@ -2146,6 +2222,8 @@ function updateMarbleMovement(dt) {
     nextStatus = "Blocked by Bridge";
   } else if (!marble.isGrounded) {
     nextStatus = "Falling";
+  } else if (wind && tide && direction === 0 && arena.hasMovedThisAttempt && Math.abs(marble.vx) > 5) {
+    nextStatus = marble.vx > 0 ? "Wind+Tide Drift (→)" : "Wind+Tide Drift (←)";
   } else if (wind && direction === 0 && arena.hasMovedThisAttempt && marble.vx < -5) {
     nextStatus = "Drifting (Wind)";
   } else if (tide && direction === 0 && arena.hasMovedThisAttempt && Math.abs(marble.vx) > 5) {
