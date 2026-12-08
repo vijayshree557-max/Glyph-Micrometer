@@ -13,7 +13,9 @@ const closeLevelSelectBtn = document.getElementById("closeLevelSelectBtn");
 const closeHowToPlayBtn = document.getElementById("closeHowToPlayBtn");
 const backToMenuBtn = document.getElementById("backToMenuBtn");
 const levelSelectFeedback = document.getElementById("levelSelectFeedback");
-const levelItems = document.querySelectorAll(".level-item");
+const levelMapGrid = document.getElementById("levelMapGrid");
+const levelMapProgressText = document.getElementById("levelMapProgressText");
+const levelMapProgressFill = document.getElementById("levelMapProgressFill");
 
 // Grab HUD elements and Reset button from index.html
 const gameHud = document.getElementById("gameHud");
@@ -66,6 +68,20 @@ const ARENA_CONFIG = {
   width: 800,
   height: 500
 };
+
+// Full 10-level expedition map metadata
+const LEVEL_MAP = [
+  { number: 1, name: "Basic Calibration", desc: "Calibrate one sandstone bridge" },
+  { number: 2, name: "Two Bridge Challenge", desc: "Calibrate two separate bridges" },
+  { number: 3, name: "Temple Sanctum", desc: "Precision glyph alignment" },
+  { number: 4, name: "Sunlit Causeway", desc: "Elevated desert crossing" },
+  { number: 5, name: "Twin Obelisks", desc: "Dual counterweight spans" },
+  { number: 6, name: "Shifting Sands", desc: "Tight micrometer tolerances" },
+  { number: 7, name: "Wind-Carved Arch", desc: "High-altitude bridge lock" },
+  { number: 8, name: "Sunken Courtyard", desc: "Deep chasm calibration" },
+  { number: 9, name: "Golden Meridian", desc: "Master vernier precision" },
+  { number: 10, name: "Crown of the Micrometer", desc: "Final ancient trial" }
+];
 
 // Level configurations (Level 1 preserved identically; Level 2 adds two separate bridges)
 const LEVELS = {
@@ -216,25 +232,75 @@ function isLevelUnlocked(levelNumber) {
   return levelNumber >= 1 && levelNumber <= highestUnlockedLevel;
 }
 
+const LOCK_ICON_SVG =
+  '<svg class="level-lock-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
+
 /**
- * Updates the Level Selection menu cards to match unlocked/locked progression state.
+ * Renders all 10 level cards into the Level Map grid and syncs progress.
+ */
+function renderLevelMap() {
+  if (!levelMapGrid) {
+    return;
+  }
+
+  levelMapGrid.innerHTML = "";
+  const unlockedCount = Math.min(highestUnlockedLevel, LEVEL_MAP.length);
+
+  if (levelMapProgressText) {
+    levelMapProgressText.textContent = `${unlockedCount} / ${LEVEL_MAP.length} Unlocked`;
+  }
+  if (levelMapProgressFill) {
+    levelMapProgressFill.style.width = `${(unlockedCount / LEVEL_MAP.length) * 100}%`;
+  }
+
+  LEVEL_MAP.forEach((entry) => {
+    const unlocked = isLevelUnlocked(entry.number);
+    const playable = Boolean(LEVELS[entry.number]);
+    const isSelected = entry.number === hudState.levelNumber;
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "level-item";
+    card.setAttribute("role", "listitem");
+    card.dataset.level = String(entry.number);
+    card.dataset.levelName = entry.name;
+    card.classList.toggle("is-locked", !unlocked);
+    card.classList.toggle("is-selected", isSelected && unlocked);
+    card.setAttribute("aria-disabled", String(!unlocked));
+
+    const code = String(entry.number).padStart(2, "0");
+    const statusLabel = unlocked
+      ? isSelected
+        ? "Selected"
+        : playable
+          ? "Unlocked"
+          : "Preview"
+      : "Locked";
+
+    card.innerHTML = `
+      <span class="level-card-left">
+        <span class="level-number-badge">${code}</span>
+        <span class="level-meta">
+          <span class="level-name">Level ${entry.number} · ${entry.name}</span>
+          <span class="level-desc">${entry.desc}</span>
+        </span>
+      </span>
+      <span class="level-badge ${unlocked ? "level-badge-open" : "level-badge-locked"}">
+        ${unlocked ? "" : LOCK_ICON_SVG}
+        <span>${statusLabel}</span>
+      </span>
+    `;
+
+    card.addEventListener("click", () => handleLevelSelect(card));
+    levelMapGrid.appendChild(card);
+  });
+}
+
+/**
+ * Updates the Level Map cards and progress bar to match unlocked/locked progression state.
  */
 function syncLevelSelectUI() {
-  levelItems.forEach((item) => {
-    const itemLevel = Number(item.dataset.level);
-    const unlocked = isLevelUnlocked(itemLevel);
-    const playable = Boolean(LEVELS[itemLevel]);
-    const badge = item.querySelector(".level-badge");
-
-    item.classList.toggle("is-locked", !unlocked);
-    item.setAttribute("aria-disabled", String(!unlocked));
-
-    if (badge) {
-      badge.classList.toggle("level-badge-open", unlocked);
-      badge.classList.toggle("level-badge-locked", !unlocked);
-      badge.textContent = unlocked ? (playable ? "Unlocked" : "Preview") : "Locked";
-    }
-  });
+  renderLevelMap();
 }
 
 /**
@@ -285,11 +351,8 @@ function loadLevel(levelNumber) {
     bridgeSelectorRow.classList.toggle("is-hidden", arena.bridges.length <= 1);
   }
 
-  // Sync selection highlight in Level Selection menu
-  levelItems.forEach((item) => {
-    const itemLevel = Number(item.dataset.level);
-    item.classList.toggle("is-selected", itemLevel === level.number);
-  });
+  // Sync selection highlight in Level Map
+  renderLevelMap();
   if (levelSelectFeedback) {
     levelSelectFeedback.textContent = `Selected: Level ${level.number} · ${level.name}`;
   }
@@ -1441,10 +1504,6 @@ function initApp() {
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", openMainMenu);
   }
-
-  levelItems.forEach((item) => {
-    item.addEventListener("click", () => handleLevelSelect(item));
-  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && mainMenuScreen && !mainMenuScreen.classList.contains("is-hidden")) {

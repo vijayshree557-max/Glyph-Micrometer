@@ -121,50 +121,37 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 5 · Checkpoint 3</p>
+      <p class="menu-version">Phase 6 · Checkpoint 1</p>
     </div>
 
-    <!-- Functional Level Selection panel inside the temple courtyard -->
-    <div id="levelSelectPanel" class="menu-card menu-subpanel is-hidden" role="dialog" aria-labelledby="levelSelectHeading">
+    <!-- Functional 10-Level Map panel inside the temple courtyard -->
+    <div id="levelSelectPanel" class="menu-card menu-subpanel menu-level-map is-hidden" role="dialog" aria-labelledby="levelSelectHeading">
       <div class="temple-crest" aria-hidden="true">
         <span class="crest-line"></span>
         <span class="crest-glyph">◇</span>
         <span class="crest-line"></span>
       </div>
-      <h2 id="levelSelectHeading" class="subpanel-title">Level Selection</h2>
-      <p class="subpanel-subtitle">Choose an ancient sandstone trial to enter.</p>
+      <h2 id="levelSelectHeading" class="subpanel-title">Temple Level Map</h2>
+      <p class="subpanel-subtitle">Choose an unlocked sandstone trial along the 10-stage expedition.</p>
 
-      <div class="level-list" role="list">
-        <button class="level-item is-selected" type="button" data-level="1" data-level-name="Basic Calibration">
-          <span class="level-meta">
-            <span class="level-name">Level 1 · Basic Calibration</span>
-            <span class="level-desc">Calibrate one sandstone bridge to cross</span>
-          </span>
-          <span class="level-badge level-badge-open">Unlocked</span>
-        </button>
-
-        <button class="level-item is-locked" type="button" data-level="2" data-level-name="Two Bridge Challenge" aria-disabled="true">
-          <span class="level-meta">
-            <span class="level-name">Level 2 · Two Bridge Challenge</span>
-            <span class="level-desc">Calibrate two separate bridges to cross</span>
-          </span>
-          <span class="level-badge level-badge-locked">Locked</span>
-        </button>
-
-        <button class="level-item is-locked" type="button" data-level="3" data-level-name="Temple Sanctum" aria-disabled="true">
-          <span class="level-meta">
-            <span class="level-name">Level 3 · Temple Sanctum</span>
-            <span class="level-desc">Precision glyph alignment</span>
-          </span>
-          <span class="level-badge level-badge-locked">Locked</span>
-        </button>
+      <div class="level-map-progress">
+        <div class="level-map-progress-top">
+          <span class="level-map-progress-label">Expedition Progress</span>
+          <strong id="levelMapProgressText" class="level-map-progress-value">1 / 10 Unlocked</strong>
+        </div>
+        <div class="level-map-progress-track" aria-hidden="true">
+          <div id="levelMapProgressFill" class="level-map-progress-fill"></div>
+        </div>
       </div>
+
+      <!-- 10 selectable level cards rendered dynamically from LEVEL_MAP -->
+      <div id="levelMapGrid" class="level-map-grid" role="list" aria-label="10-level expedition map"></div>
 
       <p id="levelSelectFeedback" class="menu-notice" role="status" aria-live="polite">
         Selected: Level 1 · Basic Calibration
       </p>
 
-      <div class="subpanel-actions">
+      <div class="subpanel-actions map-actions">
         <button id="playSelectedLevelBtn" class="menu-btn menu-btn-primary" type="button">
           Enter Selected Level
         </button>
