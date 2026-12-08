@@ -23,7 +23,7 @@ const hudMarbleStatus = document.getElementById("hudMarbleStatus");
 const hudMicrometer = document.getElementById("hudMicrometer");
 const resetGameBtn = document.getElementById("resetGameBtn");
 
-// Grab the <canvas> element and info elements from index.html
+// Grab the <canvas> element, keycap hints, and dial elements from index.html
 const canvas = document.getElementById("gameCanvas");
 const statusElement = document.getElementById("gameStatus");
 const dimensionsElement = document.getElementById("canvasDimensions");
@@ -31,6 +31,14 @@ const keyHintLeftArrow = document.getElementById("keyHintLeftArrow");
 const keyHintA = document.getElementById("keyHintA");
 const keyHintRightArrow = document.getElementById("keyHintRightArrow");
 const keyHintD = document.getElementById("keyHintD");
+const keyHintUpArrow = document.getElementById("keyHintUpArrow");
+const keyHintW = document.getElementById("keyHintW");
+const keyHintDownArrow = document.getElementById("keyHintDownArrow");
+const keyHintS = document.getElementById("keyHintS");
+
+const micrometerDialRotor = document.getElementById("micrometerDialRotor");
+const dialMeasurementValue = document.getElementById("dialMeasurementValue");
+const micrometerScaleFill = document.getElementById("micrometerScaleFill");
 
 const hudState = {
   levelNumber: 1,
@@ -66,7 +74,19 @@ const arena = {
 
 const keysPressed = {
   left: false,
-  right: false
+  right: false,
+  dialUp: false,
+  dialDown: false
+};
+
+// Connected game variable & animation state for the Micrometer Dial
+const micrometerState = {
+  value: 0,
+  displayValue: 0,
+  min: 0,
+  max: 100,
+  adjustSpeed: 32,
+  dialAngle: 0
 };
 
 let animationFrameId = null;
@@ -439,15 +459,81 @@ function syncKeyHints() {
   if (keyHintD) {
     keyHintD.classList.toggle("is-active", keysPressed.right);
   }
+  if (keyHintUpArrow) {
+    keyHintUpArrow.classList.toggle("is-active", keysPressed.dialUp);
+  }
+  if (keyHintW) {
+    keyHintW.classList.toggle("is-active", keysPressed.dialUp);
+  }
+  if (keyHintDownArrow) {
+    keyHintDownArrow.classList.toggle("is-active", keysPressed.dialDown);
+  }
+  if (keyHintS) {
+    keyHintS.classList.toggle("is-active", keysPressed.dialDown);
+  }
 }
 
 /**
- * Clears held movement keys so movement never sticks across screen switches or focus loss.
+ * Clears held movement and dial keys so input never sticks across screen switches or focus loss.
  */
 function clearMovementKeys() {
   keysPressed.left = false;
   keysPressed.right = false;
+  keysPressed.dialUp = false;
+  keysPressed.dialDown = false;
   syncKeyHints();
+}
+
+/**
+ * Renders the rotary dial rotation, scale fill, and formatted measurement.
+ */
+function renderMicrometerDial() {
+  const formatted = `${micrometerState.value.toFixed(2)} mm`;
+  if (hudState.micrometerReading !== formatted) {
+    hudState.micrometerReading = formatted;
+    if (hudMicrometer) {
+      hudMicrometer.textContent = formatted;
+    }
+    if (dialMeasurementValue) {
+      dialMeasurementValue.textContent = formatted;
+    }
+  }
+
+  micrometerState.dialAngle = (micrometerState.displayValue / micrometerState.max) * 360;
+  if (micrometerDialRotor) {
+    micrometerDialRotor.setAttribute(
+      "transform",
+      `rotate(${micrometerState.dialAngle.toFixed(2)} 60 60)`
+    );
+  }
+  if (micrometerScaleFill) {
+    const percent = (micrometerState.displayValue / micrometerState.max) * 100;
+    micrometerScaleFill.style.width = `${percent.toFixed(2)}%`;
+  }
+}
+
+/**
+ * Smoothly updates the micrometer dial value and eases the rotary animation.
+ */
+function updateMicrometerDial(dt) {
+  const dialDirection = (keysPressed.dialUp ? 1 : 0) - (keysPressed.dialDown ? 1 : 0);
+
+  if (dialDirection !== 0) {
+    micrometerState.value += dialDirection * micrometerState.adjustSpeed * dt;
+    micrometerState.value = Math.max(
+      micrometerState.min,
+      Math.min(micrometerState.max, micrometerState.value)
+    );
+  }
+
+  const diff = micrometerState.value - micrometerState.displayValue;
+  if (Math.abs(diff) > 0.001) {
+    micrometerState.displayValue += diff * Math.min(1, dt * 16);
+  } else {
+    micrometerState.displayValue = micrometerState.value;
+  }
+
+  renderMicrometerDial();
 }
 
 /**
@@ -519,6 +605,7 @@ function gameLoop(timestamp) {
   lastFrameTime = timestamp;
 
   updateMarbleMovement(dt);
+  updateMicrometerDial(dt);
 
   const ctx = setupCanvas(canvas);
   if (ctx) {
@@ -559,9 +646,12 @@ function resetGame() {
   arena.marble.y = arena.marble.startY;
   arena.marble.vx = 0;
   arena.marble.rotation = 0;
+  micrometerState.value = 0;
+  micrometerState.displayValue = 0;
+  micrometerState.dialAngle = 0;
   hudState.score = 0;
   hudState.marbleStatus = "Stationary";
-  hudState.micrometerReading = "0.00 mm";
+  renderMicrometerDial();
   updateHud();
   initCanvasScene();
 
@@ -714,12 +804,22 @@ function initApp() {
       event.key === "ArrowLeft" || event.key === "a" || event.key === "A" || event.code === "KeyA";
     const isRightKey =
       event.key === "ArrowRight" || event.key === "d" || event.key === "D" || event.code === "KeyD";
+    const isDialUpKey =
+      event.key === "ArrowUp" || event.key === "w" || event.key === "W" || event.code === "KeyW";
+    const isDialDownKey =
+      event.key === "ArrowDown" || event.key === "s" || event.key === "S" || event.code === "KeyS";
 
     if (isLeftKey) {
       keysPressed.left = true;
       syncKeyHints();
     } else if (isRightKey) {
       keysPressed.right = true;
+      syncKeyHints();
+    } else if (isDialUpKey) {
+      keysPressed.dialUp = true;
+      syncKeyHints();
+    } else if (isDialDownKey) {
+      keysPressed.dialDown = true;
       syncKeyHints();
     }
   });
@@ -729,12 +829,22 @@ function initApp() {
       event.key === "ArrowLeft" || event.key === "a" || event.key === "A" || event.code === "KeyA";
     const isRightKey =
       event.key === "ArrowRight" || event.key === "d" || event.key === "D" || event.code === "KeyD";
+    const isDialUpKey =
+      event.key === "ArrowUp" || event.key === "w" || event.key === "W" || event.code === "KeyW";
+    const isDialDownKey =
+      event.key === "ArrowDown" || event.key === "s" || event.key === "S" || event.code === "KeyS";
 
     if (isLeftKey) {
       keysPressed.left = false;
       syncKeyHints();
     } else if (isRightKey) {
       keysPressed.right = false;
+      syncKeyHints();
+    } else if (isDialUpKey) {
+      keysPressed.dialUp = false;
+      syncKeyHints();
+    } else if (isDialDownKey) {
+      keysPressed.dialDown = false;
       syncKeyHints();
     }
   });
@@ -751,7 +861,8 @@ function initApp() {
   // Keep canvas crisp if device pixel ratio or viewport changes
   window.addEventListener("resize", initCanvasScene);
 
-  // Sync HUD defaults and render the initial canvas arena
+  // Sync HUD defaults, micrometer dial, and render the initial canvas arena
+  renderMicrometerDial();
   updateHud();
   initCanvasScene();
 }

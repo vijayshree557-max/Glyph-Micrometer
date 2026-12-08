@@ -189,10 +189,10 @@
           <strong>Move the Marble:</strong> Use the <strong>Left / Right Arrow</strong> keys or <strong>A / D</strong> keys to roll smoothly across the arena.
         </li>
         <li>
-          <strong>Observe the Ruins:</strong> Study the starting sandstone platform, canyon span, and destination glyph.
+          <strong>Adjust the Micrometer Dial:</strong> Use the <strong>Up / Down Arrow</strong> keys or <strong>W / S</strong> keys to rotate the dial.
         </li>
         <li>
-          <strong>Reset Anytime:</strong> Use <strong>Reset Game</strong> in the HUD to return the marble to its starting position.
+          <strong>Reset Anytime:</strong> Use <strong>Reset Game</strong> in the HUD to return the marble and micrometer dial to their starting values.
         </li>
       </ol>
 
@@ -240,6 +240,81 @@
       </div>
     </section>
 
+    <!-- Functional Micrometer Dial Instrument (Phase 4 · Checkpoint 1) -->
+    <section class="micrometer-panel" aria-label="Micrometer Dial">
+      <div class="micrometer-dial-wrap">
+        <svg class="micrometer-dial-svg" viewBox="0 0 120 120" role="img" aria-label="Rotary micrometer dial">
+          <defs>
+            <linearGradient id="dialBezel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f3d5a5" />
+              <stop offset="50%" stop-color="#b97c42" />
+              <stop offset="100%" stop-color="#6f411b" />
+            </linearGradient>
+            <radialGradient id="dialFace" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#3a2311" />
+              <stop offset="100%" stop-color="#170d06" />
+            </radialGradient>
+          </defs>
+
+          <!-- Outer carved sandstone & brass bezel -->
+          <circle cx="60" cy="60" r="56" fill="url(#dialBezel)" stroke="#4e2c11" stroke-width="2" />
+          <circle cx="60" cy="60" r="47" fill="url(#dialFace)" stroke="#d99b52" stroke-width="1.5" />
+
+          <!-- Calibrated dial tick marks -->
+          <g stroke="#e7c38d" stroke-linecap="round">
+            <line x1="60" y1="16" x2="60" y2="24" stroke-width="2.4" stroke="#38bdf8" />
+            <line x1="60" y1="96" x2="60" y2="104" stroke-width="2" />
+            <line x1="16" y1="60" x2="24" y2="60" stroke-width="2" />
+            <line x1="96" y1="60" x2="104" y2="60" stroke-width="2" />
+
+            <line x1="82" y1="21.9" x2="78.5" y2="28" stroke-width="1.5" />
+            <line x1="98.1" y1="38" x2="92" y2="41.5" stroke-width="1.5" />
+            <line x1="98.1" y1="82" x2="92" y2="78.5" stroke-width="1.5" />
+            <line x1="82" y1="98.1" x2="78.5" y2="92" stroke-width="1.5" />
+            <line x1="38" y1="98.1" x2="41.5" y2="92" stroke-width="1.5" />
+            <line x1="21.9" y1="82" x2="28" y2="78.5" stroke-width="1.5" />
+            <line x1="21.9" y1="38" x2="28" y2="41.5" stroke-width="1.5" />
+            <line x1="38" y1="21.9" x2="41.5" y2="28" stroke-width="1.5" />
+          </g>
+
+          <!-- Rotating vernier needle & center relic hub -->
+          <g id="micrometerDialRotor" transform="rotate(0 60 60)">
+            <polygon points="60,20 64.5,58 60,68 55.5,58" fill="#38bdf8" stroke="#bae6fd" stroke-width="1" />
+            <circle cx="60" cy="60" r="8" fill="#d99b52" stroke="#fff7ed" stroke-width="1.5" />
+            <circle cx="60" cy="60" r="3" fill="#082f49" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="micrometer-readout">
+        <div class="micrometer-readout-top">
+          <span class="micrometer-title">Micrometer Dial</span>
+          <strong id="dialMeasurementValue" class="micrometer-value">0.00 mm</strong>
+        </div>
+        <div class="micrometer-scale-track" aria-hidden="true">
+          <div id="micrometerScaleFill" class="micrometer-scale-fill"></div>
+        </div>
+        <div class="micrometer-scale-labels" aria-hidden="true">
+          <span>0 mm</span>
+          <span>50 mm</span>
+          <span>100 mm</span>
+        </div>
+      </div>
+
+      <div class="micrometer-controls" aria-label="Dial keyboard controls">
+        <div class="dial-control-row">
+          <span class="controls-hint-label">Increase:</span>
+          <kbd id="keyHintUpArrow" class="keycap">↑</kbd>
+          <kbd id="keyHintW" class="keycap">W</kbd>
+        </div>
+        <div class="dial-control-row">
+          <span class="controls-hint-label">Decrease:</span>
+          <kbd id="keyHintDownArrow" class="keycap">↓</kbd>
+          <kbd id="keyHintS" class="keycap">S</kbd>
+        </div>
+      </div>
+    </section>
+
     <!-- Clean container holding the 2D Canvas -->
     <section class="canvas-container" aria-label="Game screen">
       <canvas id="gameCanvas" width="800" height="500">
@@ -268,8 +343,8 @@
       </div>
       <ul class="instructions-list">
         <li><strong>Move Marble:</strong> Hold <strong>Left / Right Arrow</strong> or <strong>A / D</strong> keys to roll smoothly within the arena.</li>
-        <li><strong>Observe the Span:</strong> Check the gap between the starting sandstone platform and the destination glyph.</li>
-        <li><strong>Reset Anytime:</strong> Click <strong>Reset Game</strong> to restore the marble, score, and micrometer reading to their starting state.</li>
+        <li><strong>Rotate Dial:</strong> Hold <strong>Up / Down Arrow</strong> or <strong>W / S</strong> keys to adjust the micrometer dial reading.</li>
+        <li><strong>Reset Anytime:</strong> Click <strong>Reset Game</strong> to restore the marble, score, and micrometer dial to their starting state.</li>
       </ul>
     </section>
   </main>

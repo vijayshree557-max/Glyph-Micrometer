@@ -553,6 +553,108 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Functional Micrometer Dial Panel */
+.micrometer-panel {
+  width: 100%;
+  padding: 14px 18px;
+  background: linear-gradient(180deg, var(--stone-surface) 0%, var(--stone-deep) 100%);
+  border: 1.5px solid var(--sand-gold);
+  border-radius: 14px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(243, 213, 165, 0.18);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.micrometer-dial-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.micrometer-dial-svg {
+  width: 82px;
+  height: 82px;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+.micrometer-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.micrometer-readout-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.micrometer-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #d6b288;
+}
+
+.micrometer-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
+}
+
+.micrometer-scale-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #140b05;
+  border: 1px solid var(--sand-bronze);
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.micrometer-scale-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 70%, #facc15 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+.micrometer-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.micrometer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 16px;
+  border-left: 1px solid rgba(185, 124, 66, 0.35);
+}
+
+.dial-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
 /* Clean sandstone container framing the 2D canvas */
 .canvas-container {
   width: 100%;
@@ -747,6 +849,27 @@ body {
 
   .hud-btn {
     flex: 1 1 130px;
+  }
+
+  .micrometer-panel {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .micrometer-readout-top {
+    justify-content: center;
+  }
+
+  .micrometer-controls {
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding-left: 0;
+    padding-top: 10px;
+    border-left: none;
+    border-top: 1px solid rgba(185, 124, 66, 0.35);
   }
 
   .canvas-container {
