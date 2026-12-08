@@ -85,7 +85,7 @@ const LEVEL_MAP = [
   { number: 2, name: "Two Bridge Challenge", desc: "Calibrate two separate bridges" },
   { number: 3, name: "Multiple Bridges", desc: "Three stepped sanctum bridges" },
   { number: 4, name: "Desert Wind", desc: "Twin bridges in gentle wind" },
-  { number: 5, name: "Twin Obelisks", desc: "Dual counterweight spans" },
+  { number: 5, name: "Timing Challenge", desc: "Calibrate a moving sandstone bridge" },
   { number: 6, name: "Shifting Sands", desc: "Tight micrometer tolerances" },
   { number: 7, name: "Wind-Carved Arch", desc: "High-altitude bridge lock" },
   { number: 8, name: "Sunken Courtyard", desc: "Deep chasm calibration" },
@@ -279,6 +279,44 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 100, y: 274 }
+  },
+  5: {
+    number: 5,
+    name: "Timing Challenge",
+    subtitle: "Level 5 · Timing Challenge — Moving Bridge",
+    arenaTitle: "LEVEL 5 · TIMING CHALLENGE",
+    arenaHint: "Objective: Dial near 50.00 mm & cross during the cyan TIMING WINDOW → GLYPH",
+    objectiveHtml:
+      "Dial near <strong>50.00 mm</strong> (↑/↓ or W/S) so the slowly moving bridge enters the <strong>cyan Timing Window</strong>, then roll across to the glyph!",
+    failTip:
+      "Set the dial near 50.00 mm, watch the Timing Indicator enter the glowing center zone, and cross while aligned.",
+    winMessage:
+      "Perfect timing! You calibrated the moving bridge and crossed cleanly to the glyph!",
+    rewardScore: 500,
+    startPlatform: { x: 56, y: 310, width: 224, height: 190, label: "START" },
+    middlePlatforms: [],
+    destPlatform: { x: 520, y: 310, width: 224, height: 190, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "TIMING BRIDGE",
+        x: 280,
+        width: 240,
+        height: 18,
+        minY: 230,
+        maxY: 390,
+        targetY: 310,
+        targetValue: 50,
+        tolerance: 2.0,
+        moving: {
+          enabled: true,
+          amplitude: 32,
+          speed: 0.6,
+          windowPx: 15
+        }
+      }
+    ],
+    marbleStart: { x: 168, y: 294 }
   }
 };
 
@@ -352,11 +390,12 @@ const windState = {
 };
 
 /**
- * Computes vertical Y coordinate for a bridge from its dial value (0–100 mm).
+ * Computes vertical Y coordinate for a bridge from its dial value (0–100 mm) plus motion offset.
  */
 function computeBridgeY(bridge, dialVal) {
   const ratio = dialVal / micrometerState.max;
-  return bridge.maxY - ratio * (bridge.maxY - bridge.minY);
+  const baseY = bridge.maxY - ratio * (bridge.maxY - bridge.minY);
+  return baseY + (bridge.oscOffset || 0);
 }
 
 /**
@@ -619,6 +658,8 @@ function loadLevel(levelNumber) {
     ...cfg,
     dialValue: 0,
     displayValue: 0,
+    motionTime: 0,
+    oscOffset: 0,
     y: cfg.maxY,
     isCalibrated: false
   }));
@@ -1104,6 +1145,101 @@ function drawDesertWind(ctx, width) {
 }
 
 /**
+ * Draws a visual Timing Indicator bar when a level includes a moving bridge.
+ */
+function drawTimingIndicator(ctx, width) {
+  const movingBridge = arena.bridges.find((b) => b.moving && b.moving.enabled);
+  if (!movingBridge) {
+    return;
+  }
+
+  const centerX = width / 2;
+  const panelW = 280;
+  const panelH = 66;
+  const panelX = centerX - panelW / 2;
+  const panelY = 74;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(32, 20, 11, 0.88)";
+  ctx.strokeStyle = movingBridge.isCalibrated ? "#38bdf8" : "#d99b52";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(panelX, panelY, panelW, panelH, 10);
+  } else {
+    ctx.rect(panelX, panelY, panelW, panelH);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  // Gauge title
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f3d5a5";
+  ctx.font = "bold 10px system-ui, sans-serif";
+  ctx.fillText("TIMING WINDOW INDICATOR", centerX, panelY + 15);
+
+  // Track
+  const trackW = 220;
+  const trackH = 12;
+  const trackX = centerX - trackW / 2;
+  const trackY = panelY + 24;
+
+  ctx.fillStyle = "#140b05";
+  ctx.strokeStyle = "#8d572a";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(trackX, trackY, trackW, trackH, 999);
+  } else {
+    ctx.rect(trackX, trackY, trackW, trackH);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  // Sweet-spot center zone (+/- windowPx out of +/- 60 px full range)
+  const maxGaugeOffset = 60;
+  const zoneHalfW = (movingBridge.moving.windowPx / maxGaugeOffset) * (trackW / 2);
+  ctx.fillStyle = movingBridge.isCalibrated
+    ? "rgba(56, 189, 248, 0.45)"
+    : "rgba(56, 189, 248, 0.25)";
+  ctx.fillRect(centerX - zoneHalfW, trackY + 1, zoneHalfW * 2, trackH - 2);
+
+  // Center target tick
+  ctx.strokeStyle = "#7dd3fc";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(centerX, trackY - 2);
+  ctx.lineTo(centerX, trackY + trackH + 2);
+  ctx.stroke();
+
+  // Moving needle showing live bridge Y relative to targetY
+  const normalized = Math.max(
+    -1,
+    Math.min(1, (movingBridge.y - movingBridge.targetY) / maxGaugeOffset)
+  );
+  const markerX = centerX + normalized * (trackW / 2 - 6);
+  ctx.fillStyle = movingBridge.isCalibrated ? "#38bdf8" : "#facc15";
+  ctx.strokeStyle = "#fff7ed";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(markerX, trackY + trackH / 2, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Status caption
+  ctx.fillStyle = movingBridge.isCalibrated ? "#7dd3fc" : "#fef08a";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.fillText(
+    movingBridge.isCalibrated
+      ? "✓ WINDOW OPEN — CROSS NOW!"
+      : "CALIBRATE DIAL TO ALIGN IN CENTER",
+    centerX,
+    panelY + 55
+  );
+  ctx.restore();
+}
+
+/**
  * Renders the complete sandstone game arena for the active level.
  */
 function renderArena(ctx, width, height) {
@@ -1121,6 +1257,7 @@ function renderArena(ctx, width, height) {
 
   drawMarble(ctx, arena.marble);
   drawArenaHeader(ctx);
+  drawTimingIndicator(ctx, width);
 }
 
 /**
@@ -1239,8 +1376,13 @@ function clearMovementKeys() {
 function syncBridgeCalibration() {
   arena.bridges.forEach((bridge) => {
     bridge.y = computeBridgeY(bridge, bridge.displayValue);
-    bridge.isCalibrated =
-      Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
+    if (bridge.moving && bridge.moving.enabled) {
+      bridge.isCalibrated =
+        Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
+    } else {
+      bridge.isCalibrated =
+        Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
+    }
   });
 
   const activeBridge = arena.bridges[arena.activeBridgeIndex];
@@ -1529,7 +1671,12 @@ function updateMarbleMovement(dt) {
 
   // Resolve vertical support or canyon gravity fall
   const supportY = getSupportSurfaceY(marble);
-  if (supportY !== null && marble.y + marble.radius <= supportY + 10 && marble.vy >= 0) {
+  const stepSnapTolerance = marble.isGrounded ? 16 : 10;
+  if (
+    supportY !== null &&
+    marble.y + marble.radius <= supportY + stepSnapTolerance &&
+    marble.vy >= 0
+  ) {
     marble.y = supportY - marble.radius;
     marble.vy = 0;
     marble.isGrounded = true;
@@ -1671,6 +1818,20 @@ function updateDesertWind(dt) {
 }
 
 /**
+ * Updates slow vertical oscillation for any moving bridges in the active level.
+ */
+function updateMovingBridges(dt) {
+  arena.bridges.forEach((bridge) => {
+    if (!bridge.moving || !bridge.moving.enabled) {
+      return;
+    }
+    bridge.motionTime += dt;
+    bridge.oscOffset =
+      Math.sin(bridge.motionTime * bridge.moving.speed) * bridge.moving.amplitude;
+  });
+}
+
+/**
  * Runs the smooth requestAnimationFrame loop while the game screen is active.
  */
 function gameLoop(timestamp) {
@@ -1687,6 +1848,7 @@ function gameLoop(timestamp) {
 
   if (attemptState === "playing") {
     updateDesertWind(dt);
+    updateMovingBridges(dt);
     updateMarbleMovement(dt);
     updateMicrometerDial(dt);
   }
