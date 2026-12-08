@@ -51,9 +51,22 @@ const arena = {
     startX: 152,
     startY: 294,
     x: 152,
-    y: 294
+    y: 294,
+    vx: 0,
+    maxSpeed: 260,
+    acceleration: 1500,
+    friction: 1200,
+    rotation: 0
   }
 };
+
+const keysPressed = {
+  left: false,
+  right: false
+};
+
+let animationFrameId = null;
+let lastFrameTime = 0;
 
 /**
  * Configures the HTML5 canvas backing resolution for crisp rendering while
@@ -236,12 +249,12 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
 }
 
 /**
- * Draws the marble in its current (starting) position.
+ * Draws the marble with smooth rolling detail at its current position.
  */
 function drawMarble(ctx, marble) {
-  const { x, y, radius } = marble;
+  const { x, y, radius, rotation } = marble;
 
-  // Contact shadow on the platform surface
+  // Contact shadow below the marble
   ctx.fillStyle = "rgba(62, 35, 14, 0.38)";
   ctx.beginPath();
   ctx.ellipse(x, y + radius - 1, radius * 0.9, 4, 0, 0, Math.PI * 2);
@@ -261,16 +274,37 @@ function drawMarble(ctx, marble) {
   marbleGradient.addColorStop(0.85, "#0369a1");
   marbleGradient.addColorStop(1, "#0c4a6e");
 
-  ctx.fillStyle = marbleGradient;
+  ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = marbleGradient;
   ctx.fill();
+  ctx.clip();
 
-  ctx.strokeStyle = "#082f49";
-  ctx.lineWidth = 1.5;
+  // Subtle rotating inner glyph ring to show smooth rolling motion
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.strokeStyle = "rgba(224, 242, 254, 0.48)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.62, -0.7, 0.9);
   ctx.stroke();
 
-  // Specular highlight dot
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+  ctx.beginPath();
+  ctx.moveTo(-radius * 0.55, 0);
+  ctx.lineTo(radius * 0.55, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Outer marble outline
+  ctx.strokeStyle = "#082f49";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Fixed specular highlight (light reflection stays oriented toward the sun)
   ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
   ctx.beginPath();
   ctx.arc(x - radius * 0.35, y - radius * 0.35, radius * 0.2, 0, Math.PI * 2);
@@ -288,7 +322,7 @@ function drawArenaHeader(ctx) {
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "12px system-ui, sans-serif";
-  ctx.fillText("Level 1 · Sunlit Span — Stationary Start", 26, 54);
+  ctx.fillText("Level 1 · Sunlit Span — Move with ← → or A / D", 26, 54);
 }
 
 /**
@@ -373,11 +407,129 @@ function updateHud() {
 }
 
 /**
+ * Returns true when the game screen is currently visible.
+ */
+function isGameScreenActive() {
+  return Boolean(gameScreen && !gameScreen.classList.contains("is-hidden"));
+}
+
+/**
+ * Clears held movement keys so movement never sticks across screen switches or focus loss.
+ */
+function clearMovementKeys() {
+  keysPressed.left = false;
+  keysPressed.right = false;
+}
+
+/**
+ * Updates marble horizontal velocity, position, rotation, and arena bounds.
+ */
+function updateMarbleMovement(dt) {
+  const marble = arena.marble;
+  const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
+
+  if (direction !== 0) {
+    marble.vx += direction * marble.acceleration * dt;
+    marble.vx = Math.max(-marble.maxSpeed, Math.min(marble.maxSpeed, marble.vx));
+  } else if (marble.vx !== 0) {
+    const decel = marble.friction * dt;
+    if (Math.abs(marble.vx) <= decel) {
+      marble.vx = 0;
+    } else {
+      marble.vx -= Math.sign(marble.vx) * decel;
+    }
+  }
+
+  const prevX = marble.x;
+  marble.x += marble.vx * dt;
+
+  // Keep the marble strictly inside the horizontal arena bounds
+  const minX = marble.radius;
+  const maxX = ARENA_CONFIG.width - marble.radius;
+  if (marble.x <= minX) {
+    marble.x = minX;
+    marble.vx = 0;
+  } else if (marble.x >= maxX) {
+    marble.x = maxX;
+    marble.vx = 0;
+  }
+
+  // Rotate marble proportional to horizontal distance traveled
+  const deltaX = marble.x - prevX;
+  marble.rotation += deltaX / marble.radius;
+
+  // Sync HUD marble status only when it changes
+  let nextStatus = "Stationary";
+  if (marble.vx > 5) {
+    nextStatus = "Rolling Right";
+  } else if (marble.vx < -5) {
+    nextStatus = "Rolling Left";
+  }
+
+  if (hudState.marbleStatus !== nextStatus) {
+    hudState.marbleStatus = nextStatus;
+    if (hudMarbleStatus) {
+      hudMarbleStatus.textContent = nextStatus;
+    }
+  }
+}
+
+/**
+ * Runs the smooth requestAnimationFrame loop while the game screen is active.
+ */
+function gameLoop(timestamp) {
+  if (!isGameScreenActive()) {
+    animationFrameId = null;
+    return;
+  }
+
+  if (!lastFrameTime) {
+    lastFrameTime = timestamp;
+  }
+  const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+  lastFrameTime = timestamp;
+
+  updateMarbleMovement(dt);
+
+  const ctx = setupCanvas(canvas);
+  if (ctx) {
+    renderArena(ctx, ARENA_CONFIG.width, ARENA_CONFIG.height);
+  }
+
+  animationFrameId = window.requestAnimationFrame(gameLoop);
+}
+
+/**
+ * Starts the animation loop if it is not already running.
+ */
+function startGameLoop() {
+  if (animationFrameId !== null) {
+    return;
+  }
+  lastFrameTime = 0;
+  animationFrameId = window.requestAnimationFrame(gameLoop);
+}
+
+/**
+ * Stops the animation loop when leaving the game screen.
+ */
+function stopGameLoop() {
+  if (animationFrameId !== null) {
+    window.cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  lastFrameTime = 0;
+}
+
+/**
  * Resets the marble, HUD values, and re-renders the sandstone arena.
  */
 function resetGame() {
+  clearMovementKeys();
   arena.marble.x = arena.marble.startX;
   arena.marble.y = arena.marble.startY;
+  arena.marble.vx = 0;
+  arena.marble.rotation = 0;
   hudState.score = 0;
   hudState.marbleStatus = "Stationary";
   hudState.micrometerReading = "0.00 mm";
@@ -410,14 +562,21 @@ function openGameScreen() {
     gameScreen.classList.remove("is-hidden");
   }
   showMenuPanel(mainMenuCard);
+  clearMovementKeys();
   updateHud();
   initCanvasScene();
+  startGameLoop();
 }
 
 /**
  * Returns from the Game Screen back to the Main Menu.
  */
 function openMainMenu() {
+  stopGameLoop();
+  clearMovementKeys();
+  arena.marble.vx = 0;
+  hudState.marbleStatus = "Stationary";
+  updateHud();
   if (gameScreen) {
     gameScreen.classList.add("is-hidden");
   }
@@ -497,8 +656,35 @@ function initApp() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && mainMenuScreen && !mainMenuScreen.classList.contains("is-hidden")) {
       showMenuPanel(mainMenuCard);
+      return;
+    }
+
+    if (!isGameScreenActive()) {
+      return;
+    }
+
+    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+      }
+      keysPressed.left = true;
+    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+      }
+      keysPressed.right = true;
     }
   });
+
+  document.addEventListener("keyup", (event) => {
+    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+      keysPressed.left = false;
+    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+      keysPressed.right = false;
+    }
+  });
+
+  window.addEventListener("blur", clearMovementKeys);
 
   // Keep canvas crisp if device pixel ratio or viewport changes
   window.addEventListener("resize", initCanvasScene);
