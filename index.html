@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 2 · Checkpoint 1</p>
+      <p class="menu-version">Phase 2 · Checkpoint 2</p>
     </div>
 
     <!-- Functional Level Selection panel inside the temple courtyard -->
@@ -206,28 +206,37 @@
 
   <!-- Existing Game Screen (revealed when clicking Start Game) -->
   <main id="gameScreen" class="game-shell is-hidden" aria-label="Game Screen">
-    <!-- Basic game title and description -->
+    <!-- Top bar with title and primary navigation/reset controls -->
     <header class="game-header">
       <div class="game-header-top">
-        <h1>Glyph Micrometer</h1>
-        <button id="backToMenuBtn" class="back-btn" type="button">Main Menu</button>
+        <div class="game-title-group">
+          <h1>Glyph Micrometer</h1>
+          <p class="game-subtitle">Phase 2 · Checkpoint 2 — Sandstone Trials</p>
+        </div>
+        <div class="game-header-actions">
+          <button id="resetGameBtn" class="hud-btn hud-btn-primary" type="button">Reset Game</button>
+          <button id="backToMenuBtn" class="hud-btn hud-btn-secondary" type="button">Main Menu</button>
+        </div>
       </div>
-      <p class="game-subtitle">A 2D precision glyph-measuring and calibration game.</p>
     </header>
 
-    <!-- Basic game information bar -->
-    <section class="game-info" aria-label="Game information">
-      <div class="info-item">
-        <span class="info-label">Stage</span>
-        <span class="info-value">Phase 2 · Checkpoint 1</span>
+    <!-- Professional Sandstone Game HUD -->
+    <section id="gameHud" class="game-hud" aria-label="Game HUD">
+      <div class="hud-card">
+        <span class="hud-label">Current Level</span>
+        <span class="hud-value" id="hudLevel">Level 1 · Sunlit Span</span>
       </div>
-      <div class="info-item">
-        <span class="info-label">Canvas</span>
-        <span class="info-value" id="canvasDimensions">800 × 500</span>
+      <div class="hud-card">
+        <span class="hud-label">Player Score</span>
+        <span class="hud-value" id="hudScore">0</span>
       </div>
-      <div class="info-item">
-        <span class="info-label">Status</span>
-        <span class="info-value" id="gameStatus">Connecting...</span>
+      <div class="hud-card">
+        <span class="hud-label">Marble Status</span>
+        <span class="hud-value" id="hudMarbleStatus">Stationary</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Micrometer Reading</span>
+        <span class="hud-value hud-reading" id="hudMicrometer">0.00 mm</span>
       </div>
     </section>
 
@@ -236,12 +245,24 @@
       <canvas id="gameCanvas" width="800" height="500">
         Your browser does not support the HTML5 canvas element.
       </canvas>
+      <div class="canvas-meta-bar" aria-label="Canvas status">
+        <span>Canvas: <strong id="canvasDimensions">800 × 500</strong></span>
+        <span>Status: <strong id="gameStatus">Connecting...</strong></span>
+      </div>
     </section>
 
-    <!-- Brief overview for players -->
-    <footer class="game-footer">
-      <p>Cross the sandstone desert bridge from the starting platform to the destination glyph. Gameplay controls will be added in upcoming phases.</p>
-    </footer>
+    <!-- In-game How to Play instructions panel -->
+    <section class="hud-instructions" aria-label="How to Play instructions">
+      <div class="instructions-header">
+        <h2>How to Play</h2>
+        <span class="instructions-badge">Trial Guide</span>
+      </div>
+      <ul class="instructions-list">
+        <li><strong>Observe the Span:</strong> Check the gap between the starting sandstone platform and the destination glyph.</li>
+        <li><strong>Read the Micrometer:</strong> Use the Micrometer Reading in the HUD to gauge precision measurements (controls arriving in Phase 3).</li>
+        <li><strong>Reset Anytime:</strong> Click <strong>Reset Game</strong> to restore the marble, score, and micrometer reading to their starting state.</li>
+      </ul>
+    </section>
   </main>
 </body>
 </html>

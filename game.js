@@ -15,12 +15,27 @@ const backToMenuBtn = document.getElementById("backToMenuBtn");
 const levelSelectFeedback = document.getElementById("levelSelectFeedback");
 const levelItems = document.querySelectorAll(".level-item");
 
+// Grab HUD elements and Reset button from index.html
+const gameHud = document.getElementById("gameHud");
+const hudLevel = document.getElementById("hudLevel");
+const hudScore = document.getElementById("hudScore");
+const hudMarbleStatus = document.getElementById("hudMarbleStatus");
+const hudMicrometer = document.getElementById("hudMicrometer");
+const resetGameBtn = document.getElementById("resetGameBtn");
+
 // Grab the <canvas> element and info elements from index.html
 const canvas = document.getElementById("gameCanvas");
 const statusElement = document.getElementById("gameStatus");
 const dimensionsElement = document.getElementById("canvasDimensions");
 
-let selectedLevel = 1;
+const hudState = {
+  levelNumber: 1,
+  levelName: "Sunlit Span",
+  score: 0,
+  marbleStatus: "Stationary",
+  micrometerReading: "0.00 mm"
+};
+let resetPulseTimeoutId = null;
 
 /**
  * Draws the sandstone desert sky, distant dunes, and canyon floor.
@@ -197,7 +212,7 @@ function drawSceneLabel(ctx) {
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText("Phase 2 · Checkpoint 1 — Sandstone Game Screen", 24, 54);
+  ctx.fillText("Phase 2 · Checkpoint 2 — Sandstone Game Screen", 24, 54);
 }
 
 /**
@@ -272,13 +287,59 @@ function handleLevelSelect(button) {
     return;
   }
 
-  selectedLevel = levelNumber;
+  hudState.levelNumber = levelNumber;
+  hudState.levelName = levelName;
   levelItems.forEach((item) => {
     item.classList.toggle("is-selected", item === button);
   });
 
   if (levelSelectFeedback) {
     levelSelectFeedback.textContent = `Selected: Level ${levelNumber} · ${levelName}`;
+  }
+  updateHud();
+}
+
+/**
+ * Syncs all HUD fields (Level, Score, Marble Status, Micrometer Reading).
+ */
+function updateHud() {
+  if (hudLevel) {
+    hudLevel.textContent = `Level ${hudState.levelNumber} · ${hudState.levelName}`;
+  }
+  if (hudScore) {
+    hudScore.textContent = String(hudState.score);
+  }
+  if (hudMarbleStatus) {
+    hudMarbleStatus.textContent = hudState.marbleStatus;
+  }
+  if (hudMicrometer) {
+    hudMicrometer.textContent = hudState.micrometerReading;
+  }
+}
+
+/**
+ * Resets HUD values to defaults and re-renders the initial sandstone scene.
+ */
+function resetGame() {
+  hudState.score = 0;
+  hudState.marbleStatus = "Stationary";
+  hudState.micrometerReading = "0.00 mm";
+  updateHud();
+  initCanvasScene();
+
+  if (statusElement) {
+    statusElement.textContent = `Scene Reset (Level ${hudState.levelNumber})`;
+  }
+
+  if (gameHud) {
+    gameHud.classList.remove("is-reset-pulse");
+    // Trigger reflow so repeated Reset clicks replay the highlight pulse
+    void gameHud.offsetWidth;
+    gameHud.classList.add("is-reset-pulse");
+    window.clearTimeout(resetPulseTimeoutId);
+    resetPulseTimeoutId = window.setTimeout(() => {
+      gameHud.classList.remove("is-reset-pulse");
+    }, 450);
   }
 }
 
@@ -293,6 +354,7 @@ function openGameScreen() {
     gameScreen.classList.remove("is-hidden");
   }
   showMenuPanel(mainMenuCard);
+  updateHud();
   initCanvasScene();
 }
 
@@ -332,7 +394,7 @@ function initCanvasScene() {
   renderScene(ctx, canvas.width, canvas.height);
 
   if (statusElement) {
-    statusElement.textContent = `Ready (Level ${selectedLevel})`;
+    statusElement.textContent = `Ready (Level ${hudState.levelNumber})`;
   }
 }
 
@@ -364,6 +426,10 @@ function initApp() {
     closeHowToPlayBtn.addEventListener("click", () => showMenuPanel(mainMenuCard));
   }
 
+  if (resetGameBtn) {
+    resetGameBtn.addEventListener("click", resetGame);
+  }
+
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", openMainMenu);
   }
@@ -378,7 +444,8 @@ function initApp() {
     }
   });
 
-  // Pre-render the existing canvas scene so it is ready immediately
+  // Sync HUD defaults and pre-render the existing canvas scene
+  updateHud();
   initCanvasScene();
 }
 
