@@ -42,6 +42,13 @@ const micrometerScaleFill = document.getElementById("micrometerScaleFill");
 const bridgeCalibrationValue = document.getElementById("bridgeCalibrationValue");
 const bridgeCalibrationBadge = document.getElementById("bridgeCalibrationBadge");
 
+const attemptOverlay = document.getElementById("attemptOverlay");
+const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
+const attemptBadge = document.getElementById("attemptBadge");
+const attemptTitle = document.getElementById("attemptTitle");
+const attemptMessage = document.getElementById("attemptMessage");
+const attemptRestartBtn = document.getElementById("attemptRestartBtn");
+
 const hudState = {
   levelNumber: 1,
   levelName: "Sunlit Span",
@@ -79,12 +86,17 @@ const arena = {
     x: 152,
     y: 294,
     vx: 0,
+    vy: 0,
     maxSpeed: 260,
     acceleration: 1500,
     friction: 1200,
+    gravity: 980,
+    isGrounded: true,
     rotation: 0
   }
 };
+
+let attemptState = "playing"; // "playing" | "failed" | "won"
 
 const keysPressed = {
   left: false,
@@ -704,10 +716,71 @@ function updateMicrometerDial(dt) {
 }
 
 /**
- * Updates marble horizontal velocity, position, rotation, and arena bounds.
+ * Shows the attempt failure or success overlay on top of the canvas.
+ */
+function showAttemptOutcome(outcome, badgeText, titleText, messageText) {
+  if (attemptCard) {
+    attemptCard.classList.toggle("is-failure", outcome === "failed");
+    attemptCard.classList.toggle("is-success", outcome === "won");
+  }
+  if (attemptBadge) {
+    attemptBadge.textContent = badgeText;
+  }
+  if (attemptTitle) {
+    attemptTitle.textContent = titleText;
+  }
+  if (attemptMessage) {
+    attemptMessage.textContent = messageText;
+  }
+  if (attemptOverlay) {
+    attemptOverlay.classList.remove("is-hidden");
+  }
+}
+
+/**
+ * Hides the attempt outcome overlay.
+ */
+function hideAttemptOutcome() {
+  if (attemptOverlay) {
+    attemptOverlay.classList.add("is-hidden");
+  }
+}
+
+/**
+ * Determines the supporting floor Y under the marble's horizontal center, or null if unsupported.
+ */
+function getSupportSurfaceY(marble) {
+  const { startPlatform, bridge, destPlatform } = arena;
+  const x = marble.x;
+
+  if (x >= startPlatform.x && x <= startPlatform.x + startPlatform.width) {
+    return startPlatform.y;
+  }
+
+  if (x >= destPlatform.x && x <= destPlatform.x + destPlatform.width) {
+    return destPlatform.y;
+  }
+
+  if (x > bridge.x && x < bridge.x + bridge.width) {
+    // Only a calibrated bridge safely supports the marble across the canyon gap
+    if (bridge.isCalibrated) {
+      return bridge.y;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Updates marble horizontal velocity, bridge edge collisions, gravity fall, and goal checks.
  */
 function updateMarbleMovement(dt) {
+  if (attemptState !== "playing") {
+    return;
+  }
+
   const marble = arena.marble;
+  const { startPlatform, bridge, destPlatform } = arena;
   const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
 
   if (direction !== 0) {
@@ -723,26 +796,125 @@ function updateMarbleMovement(dt) {
   }
 
   const prevX = marble.x;
-  marble.x += marble.vx * dt;
+  let nextX = marble.x + marble.vx * dt;
+  let blockedByEdge = false;
 
-  // Keep the marble strictly inside the horizontal arena bounds
-  const minX = marble.radius;
-  const maxX = ARENA_CONFIG.width - marble.radius;
-  if (marble.x <= minX) {
-    marble.x = minX;
+  // Collision against raised uncalibrated bridge left edge while on the starting platform
+  if (
+    !bridge.isCalibrated &&
+    bridge.y < startPlatform.y &&
+    marble.y + marble.radius > bridge.y + 2 &&
+    marble.y - marble.radius < bridge.y + bridge.height &&
+    marble.x <= bridge.x &&
+    nextX + marble.radius > bridge.x
+  ) {
+    nextX = bridge.x - marble.radius;
     marble.vx = 0;
-  } else if (marble.x >= maxX) {
-    marble.x = maxX;
+    blockedByEdge = true;
+  }
+
+  // Collision against raised uncalibrated bridge right edge while on the destination platform
+  if (
+    !bridge.isCalibrated &&
+    bridge.y < destPlatform.y &&
+    marble.y + marble.radius > bridge.y + 2 &&
+    marble.y - marble.radius < bridge.y + bridge.height &&
+    marble.x >= bridge.x + bridge.width &&
+    nextX - marble.radius < bridge.x + bridge.width
+  ) {
+    nextX = bridge.x + bridge.width + marble.radius;
     marble.vx = 0;
+    blockedByEdge = true;
+  }
+
+  // Prevent tunneling horizontally into platform side walls once falling inside the canyon
+  if (marble.y + marble.radius > startPlatform.y + 4) {
+    const startRightEdge = startPlatform.x + startPlatform.width;
+    if (marble.x >= startRightEdge && nextX - marble.radius < startRightEdge) {
+      nextX = startRightEdge + marble.radius;
+      marble.vx = 0;
+    }
+    if (marble.x <= destPlatform.x && nextX + marble.radius > destPlatform.x) {
+      nextX = destPlatform.x - marble.radius;
+      marble.vx = 0;
+    }
+  }
+
+  // Keep marble within outer horizontal arena limits
+  marble.x = Math.max(marble.radius, Math.min(ARENA_CONFIG.width - marble.radius, nextX));
+
+  // Resolve vertical support or canyon gravity fall
+  const supportY = getSupportSurfaceY(marble);
+  if (supportY !== null && marble.y + marble.radius <= supportY + 10 && marble.vy >= 0) {
+    marble.y = supportY - marble.radius;
+    marble.vy = 0;
+    marble.isGrounded = true;
+  } else {
+    marble.isGrounded = false;
+    marble.vy += marble.gravity * dt;
+    marble.y += marble.vy * dt;
   }
 
   // Rotate marble proportional to horizontal distance traveled
   const deltaX = marble.x - prevX;
   marble.rotation += deltaX / marble.radius;
 
-  // Sync HUD marble status only when it changes
+  // 1. Check if marble fell off the bridge or platform into the canyon
+  if (!marble.isGrounded && marble.y - marble.radius > 410) {
+    attemptState = "failed";
+    marble.vx = 0;
+    marble.vy = 0;
+    clearMovementKeys();
+    hudState.marbleStatus = "Fell";
+    if (hudMarbleStatus) {
+      hudMarbleStatus.textContent = "Fell";
+    }
+    if (statusElement) {
+      statusElement.textContent = "Failed — Marble Fell";
+    }
+    showAttemptOutcome(
+      "failed",
+      "Attempt Failed",
+      "The Marble Fell!",
+      "Calibrate the sandstone bridge to 65.00 mm and stay on the platforms before crossing."
+    );
+    return;
+  }
+
+  // 2. Check if marble safely reached the destination glyph on the destination platform
+  const glyphCenterX = destPlatform.x + destPlatform.width / 2;
+  if (
+    marble.isGrounded &&
+    marble.x >= destPlatform.x &&
+    marble.x <= destPlatform.x + destPlatform.width &&
+    Math.abs(marble.x - glyphCenterX) <= 26
+  ) {
+    attemptState = "won";
+    marble.vx = 0;
+    marble.vy = 0;
+    clearMovementKeys();
+    hudState.score += 100;
+    hudState.marbleStatus = "Reached Glyph!";
+    updateHud();
+    if (statusElement) {
+      statusElement.textContent = "Destination Reached!";
+    }
+    showAttemptOutcome(
+      "won",
+      "Trial Complete",
+      "Destination Reached!",
+      "You calibrated the sandstone bridge and guided the marble safely to the glyph! (+100 Score)"
+    );
+    return;
+  }
+
+  // 3. Sync HUD marble status during active movement
   let nextStatus = "Stationary";
-  if (marble.vx > 5) {
+  if (blockedByEdge) {
+    nextStatus = "Blocked by Bridge";
+  } else if (!marble.isGrounded) {
+    nextStatus = "Falling";
+  } else if (marble.vx > 5) {
     nextStatus = "Rolling Right";
   } else if (marble.vx < -5) {
     nextStatus = "Rolling Left";
@@ -771,8 +943,10 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
   lastFrameTime = timestamp;
 
-  updateMarbleMovement(dt);
-  updateMicrometerDial(dt);
+  if (attemptState === "playing") {
+    updateMarbleMovement(dt);
+    updateMicrometerDial(dt);
+  }
 
   const ctx = setupCanvas(canvas);
   if (ctx) {
@@ -805,19 +979,41 @@ function stopGameLoop() {
 }
 
 /**
- * Resets the marble, HUD values, and re-renders the sandstone arena.
+ * Restarts the current attempt while preserving the player's dial calibration and score.
  */
-function resetGame() {
+function restartAttempt() {
   clearMovementKeys();
+  attemptState = "playing";
   arena.marble.x = arena.marble.startX;
   arena.marble.y = arena.marble.startY;
   arena.marble.vx = 0;
+  arena.marble.vy = 0;
+  arena.marble.isGrounded = true;
+  arena.marble.rotation = 0;
+  hudState.marbleStatus = "Stationary";
+  hideAttemptOutcome();
+  updateHud();
+  initCanvasScene();
+}
+
+/**
+ * Resets the marble, dial, score, and HUD values, and re-renders the sandstone arena.
+ */
+function resetGame() {
+  clearMovementKeys();
+  attemptState = "playing";
+  arena.marble.x = arena.marble.startX;
+  arena.marble.y = arena.marble.startY;
+  arena.marble.vx = 0;
+  arena.marble.vy = 0;
+  arena.marble.isGrounded = true;
   arena.marble.rotation = 0;
   micrometerState.value = 0;
   micrometerState.displayValue = 0;
   micrometerState.dialAngle = 0;
   hudState.score = 0;
   hudState.marbleStatus = "Stationary";
+  hideAttemptOutcome();
   renderMicrometerDial();
   updateHud();
   initCanvasScene();
@@ -848,9 +1044,7 @@ function openGameScreen() {
     gameScreen.classList.remove("is-hidden");
   }
   showMenuPanel(mainMenuCard);
-  clearMovementKeys();
-  updateHud();
-  initCanvasScene();
+  restartAttempt();
   startGameLoop();
 }
 
@@ -861,7 +1055,9 @@ function openMainMenu() {
   stopGameLoop();
   clearMovementKeys();
   arena.marble.vx = 0;
+  arena.marble.vy = 0;
   hudState.marbleStatus = "Stationary";
+  hideAttemptOutcome();
   updateHud();
   if (gameScreen) {
     gameScreen.classList.add("is-hidden");
@@ -929,6 +1125,10 @@ function initApp() {
 
   if (resetGameBtn) {
     resetGameBtn.addEventListener("click", resetGame);
+  }
+
+  if (attemptRestartBtn) {
+    attemptRestartBtn.addEventListener("click", restartAttempt);
   }
 
   if (backToMenuBtn) {

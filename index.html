@@ -324,9 +324,26 @@
 
     <!-- Clean container holding the 2D Canvas -->
     <section class="canvas-container" aria-label="Game screen">
-      <canvas id="gameCanvas" width="800" height="500">
-        Your browser does not support the HTML5 canvas element.
-      </canvas>
+      <div class="canvas-stage">
+        <canvas id="gameCanvas" width="800" height="500">
+          Your browser does not support the HTML5 canvas element.
+        </canvas>
+
+        <!-- Attempt outcome overlay (hidden during normal play) -->
+        <div id="attemptOverlay" class="attempt-overlay is-hidden" role="alertdialog" aria-labelledby="attemptTitle" aria-describedby="attemptMessage">
+          <div class="attempt-card">
+            <span id="attemptBadge" class="attempt-badge">Attempt Failed</span>
+            <h2 id="attemptTitle" class="attempt-title">Marble Fell!</h2>
+            <p id="attemptMessage" class="attempt-message">
+              Calibrate the sandstone bridge to 65.00 mm before crossing the canyon.
+            </p>
+            <button id="attemptRestartBtn" class="hud-btn hud-btn-primary" type="button">
+              Restart Attempt
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="canvas-meta-bar" aria-label="Canvas status and keyboard controls">
         <span>Canvas: <strong id="canvasDimensions">800 × 500</strong></span>
         <div class="controls-hint" aria-label="Keyboard controls">
@@ -349,9 +366,9 @@
         <span class="instructions-badge">Keyboard Controls</span>
       </div>
       <ul class="instructions-list">
-        <li><strong>Move Marble:</strong> Hold <strong>Left / Right Arrow</strong> or <strong>A / D</strong> keys to roll smoothly within the arena.</li>
-        <li><strong>Calibrate Bridge:</strong> Hold <strong>Up / Down Arrow</strong> or <strong>W / S</strong> keys until the bridge aligns flush and glows calibrated.</li>
-        <li><strong>Reset Anytime:</strong> Click <strong>Reset Game</strong> to restore the marble, score, and micrometer dial to their starting state.</li>
+        <li><strong>Move Marble:</strong> Hold <strong>Left / Right Arrow</strong> or <strong>A / D</strong> keys to roll across platforms and the bridge.</li>
+        <li><strong>Calibrate Bridge:</strong> Hold <strong>Up / Down Arrow</strong> or <strong>W / S</strong> keys until the bridge aligns flush at <strong>65.00 mm</strong>.</li>
+        <li><strong>Reach the Glyph:</strong> Cross carefully without falling into the canyon, or click <strong>Reset Game</strong> anytime.</li>
       </ul>
     </section>
   </main>
