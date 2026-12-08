@@ -39,6 +39,8 @@ const keyHintS = document.getElementById("keyHintS");
 const micrometerDialRotor = document.getElementById("micrometerDialRotor");
 const dialMeasurementValue = document.getElementById("dialMeasurementValue");
 const micrometerScaleFill = document.getElementById("micrometerScaleFill");
+const bridgeCalibrationValue = document.getElementById("bridgeCalibrationValue");
+const bridgeCalibrationBadge = document.getElementById("bridgeCalibrationBadge");
 
 const hudState = {
   levelNumber: 1,
@@ -58,6 +60,18 @@ const ARENA_CONFIG = {
 const arena = {
   startPlatform: { x: 64, y: 310, width: 176, height: 190 },
   destPlatform: { x: 544, y: 310, width: 192, height: 190 },
+  bridge: {
+    x: 240,
+    width: 304,
+    height: 18,
+    y: 388,
+    minY: 268,
+    maxY: 388,
+    targetY: 310,
+    targetValue: 65,
+    tolerance: 2.0,
+    isCalibrated: false
+  },
   marble: {
     radius: 16,
     startX: 152,
@@ -85,7 +99,7 @@ const micrometerState = {
   displayValue: 0,
   min: 0,
   max: 100,
-  adjustSpeed: 32,
+  adjustSpeed: 28,
   dialAngle: 0
 };
 
@@ -273,6 +287,132 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
 }
 
 /**
+ * Draws vertical stone guide tracks and target level markers for bridge calibration.
+ */
+function drawCalibrationGuides(ctx, bridge) {
+  const leftX = bridge.x;
+  const rightX = bridge.x + bridge.width;
+  const topY = bridge.minY;
+  const bottomY = bridge.maxY + bridge.height;
+
+  // Recessed stone guide tracks along both canyon edges
+  ctx.fillStyle = "rgba(62, 34, 14, 0.45)";
+  ctx.fillRect(leftX - 5, topY, 5, bottomY - topY);
+  ctx.fillRect(rightX, topY, 5, bottomY - topY);
+
+  // Faint dashed alignment line at target platform height
+  ctx.save();
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = bridge.isCalibrated
+    ? "rgba(56, 189, 248, 0.75)"
+    : "rgba(243, 213, 165, 0.48)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(leftX, bridge.targetY);
+  ctx.lineTo(rightX, bridge.targetY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Target alignment triangles on left and right cliff faces
+  ctx.fillStyle = bridge.isCalibrated ? "#38bdf8" : "#edd0a3";
+  ctx.beginPath();
+  ctx.moveTo(leftX - 12, bridge.targetY - 5);
+  ctx.lineTo(leftX - 3, bridge.targetY);
+  ctx.lineTo(leftX - 12, bridge.targetY + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(rightX + 12, bridge.targetY - 5);
+  ctx.lineTo(rightX + 3, bridge.targetY);
+  ctx.lineTo(rightX + 12, bridge.targetY + 5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * Draws the dial-adjusted sandstone bridge and its calibration indicator.
+ */
+function drawCalibrationBridge(ctx, bridge) {
+  const { x, y, width, height, isCalibrated, targetY } = bridge;
+
+  // Bridge underside shadow
+  ctx.fillStyle = "rgba(52, 28, 10, 0.38)";
+  ctx.fillRect(x + 4, y + height, width - 8, 6);
+
+  // Calibrated aura around the bridge when aligned
+  if (isCalibrated) {
+    ctx.save();
+    ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 1, y - 1, width + 2, height + 2);
+    ctx.restore();
+  }
+
+  // Main sandstone bridge slab
+  ctx.fillStyle = isCalibrated ? "#c98f53" : "#b97c42";
+  ctx.fillRect(x, y, width, height);
+
+  // Sunlit top cap (lights up cyan-tinted when calibrated)
+  ctx.fillStyle = isCalibrated ? "#bae6fd" : "#e7c38d";
+  ctx.fillRect(x, y, width, 5);
+
+  // Outline and carved stone segments
+  ctx.strokeStyle = isCalibrated ? "#0ea5e9" : "#7c4b22";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, width, height);
+
+  const segmentWidth = width / 4;
+  ctx.beginPath();
+  for (let i = 1; i < 4; i++) {
+    const seamX = x + segmentWidth * i;
+    ctx.moveTo(seamX, y + 5);
+    ctx.lineTo(seamX, y + height);
+  }
+  ctx.stroke();
+
+  // Glowing end-locks when bridge snaps into calibration tolerance
+  if (isCalibrated) {
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(x + 4, y + height / 2, 3.5, 0, Math.PI * 2);
+    ctx.arc(x + width - 4, y + height / 2, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Small calibration status pill floating neatly above the bridge center
+  const centerX = x + width / 2;
+  const pillY = y - 24;
+  const offsetPx = Math.round(targetY - y);
+  const offsetSign = offsetPx > 0 ? "+" : "";
+  const label = isCalibrated
+    ? "✓ BRIDGE CALIBRATED"
+    : `BRIDGE OFFSET: ${offsetSign}${offsetPx} px`;
+
+  ctx.font = "bold 11px system-ui, sans-serif";
+  const textWidth = ctx.measureText(label).width;
+  const pillWidth = textWidth + 18;
+
+  ctx.fillStyle = isCalibrated ? "rgba(8, 47, 73, 0.9)" : "rgba(32, 20, 11, 0.85)";
+  ctx.strokeStyle = isCalibrated ? "#38bdf8" : "#d99b52";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(centerX - pillWidth / 2, pillY, pillWidth, 20, 999);
+  } else {
+    ctx.rect(centerX - pillWidth / 2, pillY, pillWidth, 20);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = isCalibrated ? "#bae6fd" : "#f3d5a5";
+  ctx.fillText(label, centerX, pillY + 13.5);
+}
+
+/**
  * Draws the marble with smooth rolling detail at its current position.
  */
 function drawMarble(ctx, marble) {
@@ -350,7 +490,7 @@ function drawArenaHeader(ctx) {
 }
 
 /**
- * Renders the complete Phase 3 Checkpoint 1 sandstone game arena.
+ * Renders the complete sandstone game arena with platforms, bridge, and marble.
  */
 function renderArena(ctx, width, height) {
   // 1. Clear sandstone desert environment
@@ -359,17 +499,23 @@ function renderArena(ctx, width, height) {
   // 2. Subtle arena frame brackets
   drawArenaBrackets(ctx, width, height);
 
-  // 3. Starting platform and destination platform
+  // 3. Calibration guide tracks & target line across the canyon gap
+  drawCalibrationGuides(ctx, arena.bridge);
+
+  // 4. Starting platform and destination platform
   drawSandstonePlatform(ctx, arena.startPlatform, { label: "START" });
   drawSandstonePlatform(ctx, arena.destPlatform, {
     isDestination: true,
     label: "GLYPH"
   });
 
-  // 4. Marble in its starting position (stationary)
+  // 5. Dial-controlled sandstone bridge
+  drawCalibrationBridge(ctx, arena.bridge);
+
+  // 6. Marble in its current position
   drawMarble(ctx, arena.marble);
 
-  // 5. Minimal arena header
+  // 7. Minimal arena header
   drawArenaHeader(ctx);
 }
 
@@ -485,6 +631,25 @@ function clearMovementKeys() {
 }
 
 /**
+ * Updates the bridge height and calibration state from the micrometer dial.
+ */
+function syncBridgeCalibration() {
+  const bridge = arena.bridge;
+  const ratio = micrometerState.displayValue / micrometerState.max;
+  bridge.y = bridge.maxY - ratio * (bridge.maxY - bridge.minY);
+  bridge.isCalibrated =
+    Math.abs(micrometerState.value - bridge.targetValue) <= bridge.tolerance;
+
+  if (bridgeCalibrationValue) {
+    bridgeCalibrationValue.textContent = `${micrometerState.value.toFixed(2)} / ${bridge.targetValue.toFixed(2)} mm`;
+  }
+  if (bridgeCalibrationBadge) {
+    bridgeCalibrationBadge.textContent = bridge.isCalibrated ? "Calibrated ✓" : "Adjust Dial";
+    bridgeCalibrationBadge.classList.toggle("is-calibrated", bridge.isCalibrated);
+  }
+}
+
+/**
  * Renders the rotary dial rotation, scale fill, and formatted measurement.
  */
 function renderMicrometerDial() {
@@ -510,6 +675,8 @@ function renderMicrometerDial() {
     const percent = (micrometerState.displayValue / micrometerState.max) * 100;
     micrometerScaleFill.style.width = `${percent.toFixed(2)}%`;
   }
+
+  syncBridgeCalibration();
 }
 
 /**
