@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 5 · Checkpoint 2</p>
+      <p class="menu-version">Phase 5 · Checkpoint 3</p>
     </div>
 
     <!-- Functional Level Selection panel inside the temple courtyard -->
@@ -143,15 +143,15 @@
           <span class="level-badge level-badge-open">Unlocked</span>
         </button>
 
-        <button class="level-item" type="button" data-level="2" data-level-name="Two Bridge Challenge">
+        <button class="level-item is-locked" type="button" data-level="2" data-level-name="Two Bridge Challenge" aria-disabled="true">
           <span class="level-meta">
             <span class="level-name">Level 2 · Two Bridge Challenge</span>
             <span class="level-desc">Calibrate two separate bridges to cross</span>
           </span>
-          <span class="level-badge level-badge-open">Unlocked</span>
+          <span class="level-badge level-badge-locked">Locked</span>
         </button>
 
-        <button class="level-item is-locked" type="button" data-level="3" data-level-name="Temple Sanctum">
+        <button class="level-item is-locked" type="button" data-level="3" data-level-name="Temple Sanctum" aria-disabled="true">
           <span class="level-meta">
             <span class="level-name">Level 3 · Temple Sanctum</span>
             <span class="level-desc">Precision glyph alignment</span>
@@ -346,20 +346,34 @@
           Your browser does not support the HTML5 canvas element.
         </canvas>
 
-        <!-- Attempt outcome overlay (hidden during normal play) -->
+        <!-- Attempt outcome / Level Completed overlay (hidden during normal play) -->
         <div id="attemptOverlay" class="attempt-overlay is-hidden" role="alertdialog" aria-labelledby="attemptTitle" aria-describedby="attemptMessage">
           <div class="attempt-card">
             <span id="attemptBadge" class="attempt-badge">Attempt Failed</span>
             <h2 id="attemptTitle" class="attempt-title">Marble Fell!</h2>
+            <div id="attemptStats" class="attempt-stats is-hidden" aria-label="Level completion summary">
+              <div class="attempt-stat">
+                <span class="attempt-stat-label">Completed</span>
+                <strong id="completedLevelValue" class="attempt-stat-value">Level 1</strong>
+              </div>
+              <div class="attempt-stat">
+                <span class="attempt-stat-label">Level Score</span>
+                <strong id="completedScoreValue" class="attempt-stat-value stat-gold">+100</strong>
+              </div>
+              <div class="attempt-stat">
+                <span class="attempt-stat-label">Total Score</span>
+                <strong id="completedTotalScoreValue" class="attempt-stat-value stat-cyan">100</strong>
+              </div>
+            </div>
             <p id="attemptMessage" class="attempt-message">
               Calibrate the sandstone bridge to 65.00 mm before crossing the canyon.
             </p>
             <div class="attempt-actions">
+              <button id="nextLevelBtn" class="hud-btn hud-btn-primary is-hidden" type="button">
+                Next Level
+              </button>
               <button id="attemptRestartBtn" class="hud-btn hud-btn-primary" type="button">
                 Restart Attempt
-              </button>
-              <button id="nextLevelBtn" class="hud-btn hud-btn-secondary is-hidden" type="button">
-                Next: Level 2
               </button>
             </div>
           </div>

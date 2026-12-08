@@ -884,6 +884,47 @@ body {
   margin-bottom: 4px;
 }
 
+/* Completion stats box inside Level Completed screen */
+.attempt-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background-color: rgba(20, 11, 5, 0.72);
+  border: 1px solid var(--sand-amber);
+}
+
+.attempt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attempt-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #d6b288;
+}
+
+.attempt-stat-value {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--sand-cream);
+  font-variant-numeric: tabular-nums;
+}
+
+.attempt-stat-value.stat-gold {
+  color: var(--relic-gold);
+}
+
+.attempt-stat-value.stat-cyan {
+  color: #7dd3fc;
+}
+
 .attempt-actions {
   display: flex;
   flex-wrap: wrap;

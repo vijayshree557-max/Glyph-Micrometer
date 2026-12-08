@@ -51,9 +51,15 @@ const attemptOverlay = document.getElementById("attemptOverlay");
 const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
 const attemptBadge = document.getElementById("attemptBadge");
 const attemptTitle = document.getElementById("attemptTitle");
+const attemptStats = document.getElementById("attemptStats");
+const completedLevelValue = document.getElementById("completedLevelValue");
+const completedScoreValue = document.getElementById("completedScoreValue");
+const completedTotalScoreValue = document.getElementById("completedTotalScoreValue");
 const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
+
+let highestUnlockedLevel = 1;
 
 // Logical canvas dimensions
 const ARENA_CONFIG = {
@@ -204,10 +210,40 @@ function computeBridgeY(bridge, dialVal) {
 }
 
 /**
+ * Returns true if the given level number has been unlocked by progression.
+ */
+function isLevelUnlocked(levelNumber) {
+  return levelNumber >= 1 && levelNumber <= highestUnlockedLevel;
+}
+
+/**
+ * Updates the Level Selection menu cards to match unlocked/locked progression state.
+ */
+function syncLevelSelectUI() {
+  levelItems.forEach((item) => {
+    const itemLevel = Number(item.dataset.level);
+    const unlocked = isLevelUnlocked(itemLevel);
+    const playable = Boolean(LEVELS[itemLevel]);
+    const badge = item.querySelector(".level-badge");
+
+    item.classList.toggle("is-locked", !unlocked);
+    item.setAttribute("aria-disabled", String(!unlocked));
+
+    if (badge) {
+      badge.classList.toggle("level-badge-open", unlocked);
+      badge.classList.toggle("level-badge-locked", !unlocked);
+      badge.textContent = unlocked ? (playable ? "Unlocked" : "Preview") : "Locked";
+    }
+  });
+}
+
+/**
  * Loads a level configuration into the arena and resets bridge/marble positions.
  */
 function loadLevel(levelNumber) {
-  const level = LEVELS[levelNumber] || LEVELS[1];
+  const safeLevel =
+    isLevelUnlocked(levelNumber) && LEVELS[levelNumber] ? levelNumber : 1;
+  const level = LEVELS[safeLevel];
 
   hudState.levelNumber = level.number;
   hudState.levelName = level.name;
@@ -683,9 +719,16 @@ function handleLevelSelect(button) {
   const levelNumber = Number(button.dataset.level);
   const levelName = button.dataset.levelName || `Level ${levelNumber}`;
 
-  if (button.classList.contains("is-locked")) {
+  if (!isLevelUnlocked(levelNumber)) {
     if (levelSelectFeedback) {
-      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is locked for now. Select Level 1 or Level 2 to play.`;
+      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is locked! Complete Level ${levelNumber - 1} first to unlock it.`;
+    }
+    return;
+  }
+
+  if (!LEVELS[levelNumber]) {
+    if (levelSelectFeedback) {
+      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is unlocked! Playable sanctum trials arrive in the next phase.`;
     }
     return;
   }
@@ -882,9 +925,9 @@ function updateMicrometerDial(dt) {
 }
 
 /**
- * Shows the attempt failure or success overlay on top of the canvas.
+ * Shows the attempt failure or Level Completed screen on top of the canvas.
  */
-function showAttemptOutcome(outcome, badgeText, titleText, messageText) {
+function showAttemptOutcome(outcome, badgeText, titleText, messageText, completionInfo = null) {
   if (attemptCard) {
     attemptCard.classList.toggle("is-failure", outcome === "failed");
     attemptCard.classList.toggle("is-success", outcome === "won");
@@ -895,18 +938,40 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText) {
   if (attemptTitle) {
     attemptTitle.textContent = titleText;
   }
+  if (attemptStats) {
+    const showStats = outcome === "won" && Boolean(completionInfo);
+    attemptStats.classList.toggle("is-hidden", !showStats);
+    if (showStats) {
+      if (completedLevelValue) {
+        completedLevelValue.textContent = `Level ${completionInfo.levelNumber}`;
+      }
+      if (completedScoreValue) {
+        completedScoreValue.textContent = `+${completionInfo.levelScore}`;
+      }
+      if (completedTotalScoreValue) {
+        completedTotalScoreValue.textContent = String(completionInfo.totalScore);
+      }
+    }
+  }
   if (attemptMessage) {
     attemptMessage.textContent = messageText;
   }
+
+  const nextNumber = hudState.levelNumber + 1;
+  const hasPlayableNext =
+    outcome === "won" && isLevelUnlocked(nextNumber) && Boolean(LEVELS[nextNumber]);
+
+  if (nextLevelBtn) {
+    nextLevelBtn.classList.toggle("is-hidden", !hasPlayableNext);
+    if (hasPlayableNext) {
+      nextLevelBtn.textContent = `Next Level (Level ${nextNumber})`;
+    }
+  }
   if (attemptRestartBtn) {
     attemptRestartBtn.textContent =
-      outcome === "won"
-        ? `Play Level ${hudState.levelNumber} Again`
-        : `Retry Level ${hudState.levelNumber}`;
-  }
-  if (nextLevelBtn) {
-    const showNext = outcome === "won" && Boolean(LEVELS[hudState.levelNumber + 1]);
-    nextLevelBtn.classList.toggle("is-hidden", !showNext);
+      outcome === "won" ? "Replay Level" : `Retry Level ${hudState.levelNumber}`;
+    attemptRestartBtn.classList.toggle("hud-btn-primary", !hasPlayableNext);
+    attemptRestartBtn.classList.toggle("hud-btn-secondary", hasPlayableNext);
   }
   if (attemptOverlay) {
     attemptOverlay.classList.remove("is-hidden");
@@ -1086,15 +1151,33 @@ function updateMarbleMovement(dt) {
     clearMovementKeys();
     hudState.score += level.rewardScore;
     hudState.marbleStatus = "Reached Glyph!";
+
+    // Unlock the next level upon completing the current level
+    const nextNumber = level.number + 1;
+    if (nextNumber > highestUnlockedLevel) {
+      highestUnlockedLevel = nextNumber;
+      syncLevelSelectUI();
+    }
+
     updateHud();
     if (statusElement) {
-      statusElement.textContent = `Level ${level.number} Complete!`;
+      statusElement.textContent = `Level ${level.number} Completed!`;
     }
+
+    const unlockNotice = LEVELS[nextNumber]
+      ? `Level ${nextNumber} (${LEVELS[nextNumber].name}) is now unlocked!`
+      : `All current trials complete! Level ${nextNumber} is unlocked in Level Selection.`;
+
     showAttemptOutcome(
       "won",
-      `Level ${level.number} Complete`,
-      "Destination Reached!",
-      level.winMessage
+      "Level Completed",
+      `Level ${level.number} Completed!`,
+      `${level.winMessage} ${unlockNotice}`,
+      {
+        levelNumber: level.number,
+        levelScore: level.rewardScore,
+        totalScore: hudState.score
+      }
     );
     return;
   }
@@ -1224,7 +1307,7 @@ function resetGame() {
 }
 
 /**
- * Switches from the Main Menu to the Game Screen and initializes the selected level.
+ * Switches from the Main Menu to the Game Screen and initializes the selected unlocked level.
  */
 function openGameScreen() {
   if (mainMenuScreen) {
@@ -1235,18 +1318,22 @@ function openGameScreen() {
   }
   showMenuPanel(mainMenuCard);
   attemptState = "playing";
-  loadLevel(hudState.levelNumber);
+  const targetLevel =
+    isLevelUnlocked(hudState.levelNumber) && LEVELS[hudState.levelNumber]
+      ? hudState.levelNumber
+      : 1;
+  loadLevel(targetLevel);
   hideAttemptOutcome();
   initCanvasScene();
   startGameLoop();
 }
 
 /**
- * Advances to the next unlocked level when available.
+ * Advances to the next unlocked playable level when available.
  */
 function goToNextLevel() {
   const nextNumber = hudState.levelNumber + 1;
-  if (!LEVELS[nextNumber]) {
+  if (!isLevelUnlocked(nextNumber) || !LEVELS[nextNumber]) {
     return;
   }
   clearMovementKeys();
@@ -1467,7 +1554,8 @@ function initApp() {
   window.addEventListener("blur", clearMovementKeys);
   window.addEventListener("resize", initCanvasScene);
 
-  // Load Level 1 defaults and render the initial canvas arena
+  // Sync initial lock state, load Level 1 defaults, and render the canvas arena
+  syncLevelSelectUI();
   loadLevel(1);
   initCanvasScene();
 }
