@@ -37,35 +37,84 @@ const hudState = {
 };
 let resetPulseTimeoutId = null;
 
+// Logical canvas dimensions and Phase 3 arena layout
+const ARENA_CONFIG = {
+  width: 800,
+  height: 500
+};
+
+const arena = {
+  startPlatform: { x: 64, y: 310, width: 176, height: 190 },
+  destPlatform: { x: 544, y: 310, width: 192, height: 190 },
+  marble: {
+    radius: 16,
+    startX: 152,
+    startY: 294,
+    x: 152,
+    y: 294
+  }
+};
+
 /**
- * Draws the sandstone desert sky, distant dunes, and canyon floor.
+ * Configures the HTML5 canvas backing resolution for crisp rendering while
+ * preserving the logical 800x500 coordinate system.
+ */
+function setupCanvas(targetCanvas) {
+  if (!targetCanvas) {
+    return null;
+  }
+
+  const ctx = targetCanvas.getContext("2d");
+  if (!ctx) {
+    return null;
+  }
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const backingWidth = Math.round(ARENA_CONFIG.width * dpr);
+  const backingHeight = Math.round(ARENA_CONFIG.height * dpr);
+
+  if (targetCanvas.width !== backingWidth || targetCanvas.height !== backingHeight) {
+    targetCanvas.width = backingWidth;
+    targetCanvas.height = backingHeight;
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/**
+ * Draws the sandstone desert sky, distant mesas, rolling dunes, and canyon floor.
  */
 function drawDesertEnvironment(ctx, width, height) {
   // Warm desert sky gradient
-  const skyGradient = ctx.createLinearGradient(0, 0, 0, height * 0.72);
-  skyGradient.addColorStop(0, "#cfe4ea");
-  skyGradient.addColorStop(0.55, "#f3dec0");
-  skyGradient.addColorStop(1, "#e8be86");
+  const skyGradient = ctx.createLinearGradient(0, 0, 0, height * 0.74);
+  skyGradient.addColorStop(0, "#cde4eb");
+  skyGradient.addColorStop(0.55, "#f4dec1");
+  skyGradient.addColorStop(1, "#e7bc82");
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, width, height);
 
-  // Desert sun
-  ctx.fillStyle = "rgba(255, 245, 214, 0.9)";
+  // Soft desert sun glow
+  const sunGradient = ctx.createRadialGradient(640, 92, 10, 640, 92, 68);
+  sunGradient.addColorStop(0, "rgba(255, 250, 224, 0.96)");
+  sunGradient.addColorStop(0.5, "rgba(254, 232, 166, 0.45)");
+  sunGradient.addColorStop(1, "rgba(254, 232, 166, 0)");
+  ctx.fillStyle = sunGradient;
   ctx.beginPath();
-  ctx.arc(630, 95, 36, 0, Math.PI * 2);
+  ctx.arc(640, 92, 68, 0, Math.PI * 2);
   ctx.fill();
 
-  // Distant sandstone mesa / dune silhouette
+  // Distant sandstone mesa silhouette
   ctx.fillStyle = "#d9ad77";
   ctx.beginPath();
-  ctx.moveTo(0, 320);
-  ctx.lineTo(130, 265);
-  ctx.lineTo(250, 265);
-  ctx.lineTo(320, 305);
-  ctx.lineTo(480, 250);
-  ctx.lineTo(610, 250);
-  ctx.lineTo(710, 295);
-  ctx.lineTo(width, 275);
+  ctx.moveTo(0, 318);
+  ctx.lineTo(120, 262);
+  ctx.lineTo(245, 262);
+  ctx.lineTo(318, 302);
+  ctx.lineTo(478, 248);
+  ctx.lineTo(612, 248);
+  ctx.lineTo(712, 294);
+  ctx.lineTo(width, 272);
   ctx.lineTo(width, height);
   ctx.lineTo(0, height);
   ctx.closePath();
@@ -75,98 +124,125 @@ function drawDesertEnvironment(ctx, width, height) {
   ctx.fillStyle = "#c9965f";
   ctx.beginPath();
   ctx.moveTo(0, 355);
-  ctx.quadraticCurveTo(200, 315, 410, 355);
-  ctx.quadraticCurveTo(620, 395, width, 340);
+  ctx.quadraticCurveTo(210, 316, 415, 356);
+  ctx.quadraticCurveTo(625, 394, width, 342);
   ctx.lineTo(width, height);
   ctx.lineTo(0, height);
   ctx.closePath();
   ctx.fill();
 
-  // Foreground desert basin floor
-  const floorGradient = ctx.createLinearGradient(0, 380, 0, height);
-  floorGradient.addColorStop(0, "#b87f47");
-  floorGradient.addColorStop(1, "#8d592b");
+  // Recessed canyon chasm floor between platforms
+  const floorGradient = ctx.createLinearGradient(0, 392, 0, height);
+  floorGradient.addColorStop(0, "#a86f3b");
+  floorGradient.addColorStop(1, "#6f411b");
   ctx.fillStyle = floorGradient;
-  ctx.fillRect(0, 395, width, height - 395);
+  ctx.fillRect(0, 392, width, height - 392);
+
+  // Subtle canyon horizon rim
+  ctx.fillStyle = "rgba(84, 46, 18, 0.28)";
+  ctx.fillRect(0, 392, width, 4);
 }
 
 /**
- * Draws a carved sandstone platform block with a sunlit top edge and glyph seam.
+ * Draws subtle carved calibration corner brackets framing the sandstone arena.
  */
-function drawSandstonePlatform(ctx, x, y, width, height, hasGoalMarker = false) {
-  // Main sandstone block
-  ctx.fillStyle = "#c78b4e";
+function drawArenaBrackets(ctx, width, height) {
+  const pad = 12;
+  const len = 18;
+  ctx.strokeStyle = "rgba(124, 75, 34, 0.45)";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(pad, pad + len);
+  ctx.lineTo(pad, pad);
+  ctx.lineTo(pad + len, pad);
+  // Top-right
+  ctx.moveTo(width - pad - len, pad);
+  ctx.lineTo(width - pad, pad);
+  ctx.lineTo(width - pad, pad + len);
+  // Bottom-left
+  ctx.moveTo(pad, height - pad - len);
+  ctx.lineTo(pad, height - pad);
+  ctx.lineTo(pad + len, height - pad);
+  // Bottom-right
+  ctx.moveTo(width - pad - len, height - pad);
+  ctx.lineTo(width - pad, height - pad);
+  ctx.lineTo(width - pad, height - pad - len);
+  ctx.stroke();
+}
+
+/**
+ * Draws a carved sandstone platform block (starting or destination).
+ */
+function drawSandstonePlatform(ctx, platform, options = {}) {
+  const { x, y, width, height } = platform;
+  const { isDestination = false, label = "" } = options;
+
+  // Main sandstone monument body
+  const bodyGradient = ctx.createLinearGradient(x, y, x, y + height);
+  bodyGradient.addColorStop(0, "#cf9354");
+  bodyGradient.addColorStop(1, "#9a602d");
+  ctx.fillStyle = bodyGradient;
   ctx.fillRect(x, y, width, height);
 
-  // Sunlit top cap
-  ctx.fillStyle = "#edd0a3";
+  // Sunlit top ledge cap
+  ctx.fillStyle = "#f0d3a5";
   ctx.fillRect(x, y, width, 12);
 
-  // Subtle shaded right edge for depth
-  ctx.fillStyle = "#9c6330";
+  // Shaded inner side edge for depth
+  ctx.fillStyle = "rgba(74, 40, 14, 0.25)";
   ctx.fillRect(x + width - 10, y + 12, 10, height - 12);
 
-  // Simple carved stone seam lines
-  ctx.strokeStyle = "#8c5628";
+  // Carved masonry block lines
+  ctx.strokeStyle = "#7c4b22";
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, width, height);
 
   ctx.beginPath();
-  ctx.moveTo(x, y + 44);
-  ctx.lineTo(x + width, y + 44);
-  ctx.moveTo(x + width / 2, y + 12);
-  ctx.lineTo(x + width / 2, y + 44);
+  ctx.moveTo(x, y + 48);
+  ctx.lineTo(x + width, y + 48);
+  ctx.moveTo(x, y + 96);
+  ctx.lineTo(x + width, y + 96);
+  ctx.moveTo(x + width * 0.5, y + 12);
+  ctx.lineTo(x + width * 0.5, y + 48);
+  ctx.moveTo(x + width * 0.35, y + 48);
+  ctx.lineTo(x + width * 0.35, y + 96);
+  ctx.moveTo(x + width * 0.72, y + 48);
+  ctx.lineTo(x + width * 0.72, y + 96);
   ctx.stroke();
 
-  // Optional glyph pad on the destination platform
-  if (hasGoalMarker) {
+  // Destination glyph pad
+  if (isDestination) {
     const padX = x + width / 2;
     const padY = y + 3;
     ctx.strokeStyle = "#0ea5e9";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(padX, padY, 26, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(padX, padY, 28, 4.5, 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+    ctx.fill();
+  }
+
+  // Subtle carved platform label
+  if (label) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#4b2c13";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.fillText(label, x + width / 2, y + 33);
   }
 }
 
 /**
- * Draws a narrow sandstone bridge connecting the two platforms.
+ * Draws the marble in its current (starting) position.
  */
-function drawNarrowBridge(ctx, x, y, width, height) {
-  // Bridge underside shadow
-  ctx.fillStyle = "rgba(74, 42, 18, 0.35)";
-  ctx.fillRect(x + 4, y + height, width - 8, 6);
+function drawMarble(ctx, marble) {
+  const { x, y, radius } = marble;
 
-  // Main narrow bridge slab
-  ctx.fillStyle = "#b97c42";
-  ctx.fillRect(x, y, width, height);
-
-  // Top highlight strip
-  ctx.fillStyle = "#e7c38d";
-  ctx.fillRect(x, y, width, 5);
-
-  // Outline and stone segment ticks
-  ctx.strokeStyle = "#7c4b22";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x, y, width, height);
-
-  const segmentWidth = width / 4;
-  ctx.beginPath();
-  for (let i = 1; i < 4; i++) {
-    const seamX = x + segmentWidth * i;
-    ctx.moveTo(seamX, y);
-    ctx.lineTo(seamX, y + height);
-  }
-  ctx.stroke();
-}
-
-/**
- * Draws the stationary marble resting on the starting platform.
- */
-function drawStationaryMarble(ctx, x, y, radius) {
   // Contact shadow on the platform surface
-  ctx.fillStyle = "rgba(62, 35, 14, 0.35)";
+  ctx.fillStyle = "rgba(62, 35, 14, 0.38)";
   ctx.beginPath();
   ctx.ellipse(x, y + radius - 1, radius * 0.9, 4, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -195,69 +271,48 @@ function drawStationaryMarble(ctx, x, y, radius) {
   ctx.stroke();
 
   // Specular highlight dot
-  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
   ctx.beginPath();
   ctx.arc(x - radius * 0.35, y - radius * 0.35, radius * 0.2, 0, Math.PI * 2);
   ctx.fill();
 }
 
 /**
- * Draws a minimal title label on the placeholder scene.
+ * Draws a minimal title label in the upper-left corner of the arena.
  */
-function drawSceneLabel(ctx) {
+function drawArenaHeader(ctx) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#3f2712";
-  ctx.font = "bold 18px system-ui, sans-serif";
-  ctx.fillText("GLYPH MICROMETER", 24, 34);
+  ctx.font = "bold 16px system-ui, sans-serif";
+  ctx.fillText("GLYPH MICROMETER · ARENA", 26, 36);
 
   ctx.fillStyle = "#6b4423";
-  ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText("Phase 2 · Checkpoint 3 — Sandstone Game Screen", 24, 54);
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.fillText("Level 1 · Sunlit Span — Stationary Start", 26, 54);
 }
 
 /**
- * Renders the sandstone game scene onto the canvas.
+ * Renders the complete Phase 3 Checkpoint 1 sandstone game arena.
  */
-function renderScene(ctx, width, height) {
-  // 1. Desert background
+function renderArena(ctx, width, height) {
+  // 1. Clear sandstone desert environment
   drawDesertEnvironment(ctx, width, height);
 
-  // 2. Starting platform, narrow bridge, and destination platform
-  const platformY = 300;
-  const startPlatform = { x: 60, y: platformY, width: 190, height: 140 };
-  const destPlatform = { x: 540, y: platformY, width: 200, height: 140 };
-  const bridge = {
-    x: startPlatform.x + startPlatform.width,
-    y: platformY,
-    width: destPlatform.x - (startPlatform.x + startPlatform.width),
-    height: 18
-  };
+  // 2. Subtle arena frame brackets
+  drawArenaBrackets(ctx, width, height);
 
-  drawSandstonePlatform(
-    ctx,
-    startPlatform.x,
-    startPlatform.y,
-    startPlatform.width,
-    startPlatform.height
-  );
-  drawNarrowBridge(ctx, bridge.x, bridge.y, bridge.width, bridge.height);
-  drawSandstonePlatform(
-    ctx,
-    destPlatform.x,
-    destPlatform.y,
-    destPlatform.width,
-    destPlatform.height,
-    true
-  );
+  // 3. Starting platform and destination platform
+  drawSandstonePlatform(ctx, arena.startPlatform, { label: "START" });
+  drawSandstonePlatform(ctx, arena.destPlatform, {
+    isDestination: true,
+    label: "GLYPH"
+  });
 
-  // 3. Stationary marble resting on top of the starting platform
-  const marbleRadius = 16;
-  const marbleX = startPlatform.x + startPlatform.width / 2;
-  const marbleY = startPlatform.y - marbleRadius;
-  drawStationaryMarble(ctx, marbleX, marbleY, marbleRadius);
+  // 4. Marble in its starting position (stationary)
+  drawMarble(ctx, arena.marble);
 
-  // 4. Subtle scene label
-  drawSceneLabel(ctx);
+  // 5. Minimal arena header
+  drawArenaHeader(ctx);
 }
 
 /**
@@ -318,9 +373,11 @@ function updateHud() {
 }
 
 /**
- * Resets HUD values to defaults and re-renders the initial sandstone scene.
+ * Resets the marble, HUD values, and re-renders the sandstone arena.
  */
 function resetGame() {
+  arena.marble.x = arena.marble.startX;
+  arena.marble.y = arena.marble.startY;
   hudState.score = 0;
   hudState.marbleStatus = "Stationary";
   hudState.micrometerReading = "0.00 mm";
@@ -333,7 +390,6 @@ function resetGame() {
 
   if (gameHud) {
     gameHud.classList.remove("is-reset-pulse");
-    // Trigger reflow so repeated Reset clicks replay the highlight pulse
     void gameHud.offsetWidth;
     gameHud.classList.add("is-reset-pulse");
     window.clearTimeout(resetPulseTimeoutId);
@@ -344,7 +400,7 @@ function resetGame() {
 }
 
 /**
- * Switches from the Main Menu to the Game Screen and draws the canvas scene.
+ * Switches from the Main Menu to the Game Screen and draws the canvas arena.
  */
 function openGameScreen() {
   if (mainMenuScreen) {
@@ -372,14 +428,14 @@ function openMainMenu() {
 }
 
 /**
- * Initializes the canvas and updates the basic game info on the page.
+ * Initializes the canvas and renders the sandstone game arena.
  */
 function initCanvasScene() {
   if (!canvas) {
     return;
   }
 
-  const ctx = canvas.getContext("2d");
+  const ctx = setupCanvas(canvas);
   if (!ctx) {
     if (statusElement) {
       statusElement.textContent = "Canvas Unsupported";
@@ -388,10 +444,10 @@ function initCanvasScene() {
   }
 
   if (dimensionsElement) {
-    dimensionsElement.textContent = `${canvas.width} × ${canvas.height}`;
+    dimensionsElement.textContent = `${ARENA_CONFIG.width} × ${ARENA_CONFIG.height}`;
   }
 
-  renderScene(ctx, canvas.width, canvas.height);
+  renderArena(ctx, ARENA_CONFIG.width, ARENA_CONFIG.height);
 
   if (statusElement) {
     statusElement.textContent = `Ready (Level ${hudState.levelNumber})`;
@@ -399,7 +455,7 @@ function initCanvasScene() {
 }
 
 /**
- * Connects menu button click handlers and prepares the initial canvas.
+ * Connects menu/HUD button handlers and prepares the initial canvas.
  */
 function initApp() {
   if (startGameBtn) {
@@ -444,7 +500,10 @@ function initApp() {
     }
   });
 
-  // Sync HUD defaults and pre-render the existing canvas scene
+  // Keep canvas crisp if device pixel ratio or viewport changes
+  window.addEventListener("resize", initCanvasScene);
+
+  // Sync HUD defaults and render the initial canvas arena
   updateHud();
   initCanvasScene();
 }

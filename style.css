@@ -574,6 +574,7 @@ body {
   display: block;
   width: 100%;
   max-width: 800px;
+  aspect-ratio: 800 / 500;
   height: auto;
   background-color: #e9c99b;
   border: 2px solid var(--sand-gold);
