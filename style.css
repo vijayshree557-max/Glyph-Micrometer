@@ -5,22 +5,355 @@
   padding: 0;
 }
 
-/* Center the game shell on a dark background */
+/* Base page layout */
 body {
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 24px 16px;
   background-color: #0b0f17;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #e2e8f0;
+  overflow-x: hidden;
 }
 
-/* Main wrapper for header, info bar, canvas container, and footer */
+/* Utility class to toggle between Main Menu and Game Screen */
+.is-hidden {
+  display: none !important;
+}
+
+/* =========================================================
+   Main Menu Screen (Sandstone Desert + Ancient Temple)
+   ========================================================= */
+.menu-screen {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #b8d8e3 0%, #f3d7ad 48%, #e4ab6b 78%, #b9753c 100%);
+}
+
+/* Desert sky, sun, dunes, and temple container */
+.desert-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.desert-sun {
+  position: absolute;
+  top: 8%;
+  right: 16%;
+  width: clamp(72px, 10vw, 120px);
+  height: clamp(72px, 10vw, 120px);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 20%, #fde68a 60%, rgba(253, 224, 71, 0) 100%);
+  box-shadow: 0 0 60px rgba(254, 240, 138, 0.75);
+}
+
+/* Layered desert sand dunes */
+.dune-layer {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  border-radius: 50% 50% 0 0;
+}
+
+.dune-far {
+  bottom: 18%;
+  height: 22%;
+  background: linear-gradient(180deg, #dfa970 0%, #c88d53 100%);
+  transform: translateX(-6%);
+}
+
+.dune-mid {
+  bottom: 8%;
+  height: 20%;
+  background: linear-gradient(180deg, #cf9155 0%, #ad6e38 100%);
+  transform: translateX(8%);
+}
+
+.dune-near {
+  bottom: -6%;
+  height: 18%;
+  background: linear-gradient(180deg, #b5733a 0%, #834c20 100%);
+}
+
+/* Ancient sandstone temple SVG */
+.temple-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.96;
+}
+
+/* Centered menu card sitting inside the temple courtyard */
+.menu-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(32, 20, 11, 0.9) 0%, rgba(20, 13, 8, 0.94) 100%);
+  border: 2px solid #d99b52;
+  border-radius: 14px;
+  box-shadow:
+    0 20px 50px rgba(18, 10, 4, 0.65),
+    inset 0 0 0 1px rgba(243, 213, 165, 0.2);
+  backdrop-filter: blur(4px);
+}
+
+.temple-crest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.crest-line {
+  width: 48px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d99b52, transparent);
+}
+
+.crest-glyph {
+  color: #38bdf8;
+  font-size: 1.25rem;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+}
+
+.menu-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #e7c38d;
+}
+
+.menu-title {
+  margin-top: 6px;
+  font-size: clamp(1.85rem, 4.5vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff7ed;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.menu-tagline {
+  margin-top: 10px;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #d6c3ac;
+}
+
+.menu-actions {
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-btn {
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.menu-btn:focus-visible,
+.back-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.menu-btn-primary {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #082f49;
+  border: 1px solid #7dd3fc;
+  box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+}
+
+.menu-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(14, 165, 233, 0.45);
+}
+
+.menu-btn-primary:active {
+  transform: translateY(0);
+}
+
+.menu-btn-secondary {
+  background-color: rgba(168, 109, 57, 0.22);
+  color: #f8e3c4;
+  border: 1px solid #b97c42;
+}
+
+.menu-btn-secondary:hover {
+  background-color: rgba(168, 109, 57, 0.38);
+  transform: translateY(-1px);
+}
+
+.menu-btn-secondary:active {
+  transform: translateY(0);
+}
+
+.menu-notice {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.menu-version {
+  margin-top: 20px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a88d70;
+}
+
+/* Sub-panels for Level Selection and How to Play */
+.menu-subpanel {
+  max-width: 480px;
+}
+
+.subpanel-title {
+  font-size: clamp(1.45rem, 3.8vw, 1.8rem);
+  font-weight: 800;
+  color: #fff7ed;
+}
+
+.subpanel-subtitle {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: #d6c3ac;
+}
+
+.level-list {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.level-item {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #8d572a;
+  background-color: rgba(168, 109, 57, 0.16);
+  color: #f8e3c4;
+  font-family: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.level-item:hover {
+  background-color: rgba(168, 109, 57, 0.3);
+  transform: translateY(-1px);
+}
+
+.level-item.is-selected {
+  border-color: #38bdf8;
+  background-color: rgba(14, 165, 233, 0.16);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.level-item.is-locked {
+  opacity: 0.72;
+}
+
+.level-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fff7ed;
+}
+
+.level-desc {
+  font-size: 0.8rem;
+  color: #d6c3ac;
+}
+
+.level-badge {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.level-badge-open {
+  background-color: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.level-badge-locked {
+  background-color: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.guide-steps {
+  margin-top: 20px;
+  padding-left: 20px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #e7d7c4;
+}
+
+.guide-steps strong {
+  color: #fff7ed;
+}
+
+.subpanel-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* =========================================================
+   Existing Game Screen
+   ========================================================= */
 .game-shell {
   width: 100%;
   max-width: 848px;
+  padding: 24px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -29,19 +362,45 @@ body {
 
 /* Game title and subtitle */
 .game-header {
+  width: 100%;
   text-align: center;
 }
 
+.game-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .game-header h1 {
-  font-size: 2rem;
+  font-size: clamp(1.4rem, 3.5vw, 2rem);
   letter-spacing: 0.04em;
   color: #f8fafc;
 }
 
+.back-btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #d99b52;
+  background-color: #1e293b;
+  color: #f8e3c4;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.back-btn:hover {
+  background-color: #334155;
+}
+
 .game-subtitle {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 0.95rem;
   color: #94a3b8;
+  text-align: left;
 }
 
 /* Basic game information strip */
@@ -103,4 +462,24 @@ body {
   text-align: center;
   font-size: 0.85rem;
   color: #94a3b8;
+}
+
+/* Responsive adjustments for mobile screens */
+@media (max-width: 640px) {
+  .menu-card {
+    padding: 28px 20px 22px;
+  }
+
+  .game-header-top {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .game-subtitle {
+    text-align: center;
+  }
+
+  .game-info {
+    justify-content: center;
+  }
 }

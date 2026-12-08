@@ -1,7 +1,26 @@
+// Grab screen containers and menu controls from index.html
+const mainMenuScreen = document.getElementById("mainMenuScreen");
+const mainMenuCard = document.getElementById("mainMenuCard");
+const levelSelectPanel = document.getElementById("levelSelectPanel");
+const howToPlayPanel = document.getElementById("howToPlayPanel");
+const gameScreen = document.getElementById("gameScreen");
+
+const startGameBtn = document.getElementById("startGameBtn");
+const levelSelectBtn = document.getElementById("levelSelectBtn");
+const howToPlayBtn = document.getElementById("howToPlayBtn");
+const playSelectedLevelBtn = document.getElementById("playSelectedLevelBtn");
+const closeLevelSelectBtn = document.getElementById("closeLevelSelectBtn");
+const closeHowToPlayBtn = document.getElementById("closeHowToPlayBtn");
+const backToMenuBtn = document.getElementById("backToMenuBtn");
+const levelSelectFeedback = document.getElementById("levelSelectFeedback");
+const levelItems = document.querySelectorAll(".level-item");
+
 // Grab the <canvas> element and info elements from index.html
 const canvas = document.getElementById("gameCanvas");
 const statusElement = document.getElementById("gameStatus");
 const dimensionsElement = document.getElementById("canvasDimensions");
+
+let selectedLevel = 1;
 
 /**
  * Draws the sandstone desert sky, distant dunes, and canyon floor.
@@ -178,11 +197,11 @@ function drawSceneLabel(ctx) {
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText("Phase 1 · Checkpoint 3 — Sandstone Placeholder Scene", 24, 54);
+  ctx.fillText("Phase 2 · Checkpoint 1 — Sandstone Game Screen", 24, 54);
 }
 
 /**
- * Renders the full Phase 1 Checkpoint 3 placeholder scene.
+ * Renders the sandstone game scene onto the canvas.
  */
 function renderScene(ctx, width, height) {
   // 1. Desert background
@@ -227,9 +246,73 @@ function renderScene(ctx, width, height) {
 }
 
 /**
+ * Shows one panel inside the main menu and hides the others.
+ */
+function showMenuPanel(panelToShow) {
+  const panels = [mainMenuCard, levelSelectPanel, howToPlayPanel];
+  panels.forEach((panel) => {
+    if (!panel) {
+      return;
+    }
+    panel.classList.toggle("is-hidden", panel !== panelToShow);
+  });
+}
+
+/**
+ * Handles clicking a level card inside Level Selection.
+ */
+function handleLevelSelect(button) {
+  const levelNumber = Number(button.dataset.level);
+  const levelName = button.dataset.levelName || `Level ${levelNumber}`;
+
+  if (button.classList.contains("is-locked")) {
+    if (levelSelectFeedback) {
+      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is locked for now. Enter Level 1 to preview the sandstone scene.`;
+    }
+    return;
+  }
+
+  selectedLevel = levelNumber;
+  levelItems.forEach((item) => {
+    item.classList.toggle("is-selected", item === button);
+  });
+
+  if (levelSelectFeedback) {
+    levelSelectFeedback.textContent = `Selected: Level ${levelNumber} · ${levelName}`;
+  }
+}
+
+/**
+ * Switches from the Main Menu to the Game Screen and draws the canvas scene.
+ */
+function openGameScreen() {
+  if (mainMenuScreen) {
+    mainMenuScreen.classList.add("is-hidden");
+  }
+  if (gameScreen) {
+    gameScreen.classList.remove("is-hidden");
+  }
+  showMenuPanel(mainMenuCard);
+  initCanvasScene();
+}
+
+/**
+ * Returns from the Game Screen back to the Main Menu.
+ */
+function openMainMenu() {
+  if (gameScreen) {
+    gameScreen.classList.add("is-hidden");
+  }
+  if (mainMenuScreen) {
+    mainMenuScreen.classList.remove("is-hidden");
+  }
+  showMenuPanel(mainMenuCard);
+}
+
+/**
  * Initializes the canvas and updates the basic game info on the page.
  */
-function initGame() {
+function initCanvasScene() {
   if (!canvas) {
     return;
   }
@@ -249,9 +332,55 @@ function initGame() {
   renderScene(ctx, canvas.width, canvas.height);
 
   if (statusElement) {
-    statusElement.textContent = "Ready";
+    statusElement.textContent = `Ready (Level ${selectedLevel})`;
   }
 }
 
-// Initialize once the deferred script executes
-initGame();
+/**
+ * Connects menu button click handlers and prepares the initial canvas.
+ */
+function initApp() {
+  if (startGameBtn) {
+    startGameBtn.addEventListener("click", openGameScreen);
+  }
+
+  if (levelSelectBtn) {
+    levelSelectBtn.addEventListener("click", () => showMenuPanel(levelSelectPanel));
+  }
+
+  if (howToPlayBtn) {
+    howToPlayBtn.addEventListener("click", () => showMenuPanel(howToPlayPanel));
+  }
+
+  if (playSelectedLevelBtn) {
+    playSelectedLevelBtn.addEventListener("click", openGameScreen);
+  }
+
+  if (closeLevelSelectBtn) {
+    closeLevelSelectBtn.addEventListener("click", () => showMenuPanel(mainMenuCard));
+  }
+
+  if (closeHowToPlayBtn) {
+    closeHowToPlayBtn.addEventListener("click", () => showMenuPanel(mainMenuCard));
+  }
+
+  if (backToMenuBtn) {
+    backToMenuBtn.addEventListener("click", openMainMenu);
+  }
+
+  levelItems.forEach((item) => {
+    item.addEventListener("click", () => handleLevelSelect(item));
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && mainMenuScreen && !mainMenuScreen.classList.contains("is-hidden")) {
+      showMenuPanel(mainMenuCard);
+    }
+  });
+
+  // Pre-render the existing canvas scene so it is ready immediately
+  initCanvasScene();
+}
+
+// Start the app once the deferred script executes
+initApp();

@@ -10,10 +10,208 @@
   <script src="game.js" defer></script>
 </head>
 <body>
-  <main class="game-shell">
+  <!-- Main Menu Screen (Phase 2 · Checkpoint 1) -->
+  <section id="mainMenuScreen" class="menu-screen" aria-label="Main Menu">
+    <!-- Sandstone desert & ancient temple backdrop -->
+    <div class="desert-backdrop" aria-hidden="true">
+      <div class="desert-sun"></div>
+      <div class="dune-layer dune-far"></div>
+      <div class="dune-layer dune-mid"></div>
+      <div class="dune-layer dune-near"></div>
+
+      <!-- Ancient sandstone temple architecture -->
+      <svg class="temple-backdrop" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="templeStone" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e9c492" />
+            <stop offset="45%" stop-color="#c98e52" />
+            <stop offset="100%" stop-color="#8b5528" />
+          </linearGradient>
+          <linearGradient id="templeShadow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7c4920" />
+            <stop offset="100%" stop-color="#4e2c11" />
+          </linearGradient>
+          <linearGradient id="columnGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#e8c38e" />
+            <stop offset="50%" stop-color="#c6894d" />
+            <stop offset="100%" stop-color="#8d572a" />
+          </linearGradient>
+        </defs>
+
+        <!-- Stepped temple pyramid / roof crown -->
+        <polygon points="240,175 960,175 880,120 320,120" fill="url(#templeStone)" stroke="#6d3f1a" stroke-width="3" />
+        <polygon points="340,120 860,120 790,72 410,72" fill="url(#templeStone)" stroke="#6d3f1a" stroke-width="3" />
+        <polygon points="450,72 750,72 600,24" fill="#edd0a1" stroke="#6d3f1a" stroke-width="3" />
+
+        <!-- Glowing ancient micrometer emblem on roof apex -->
+        <circle cx="600" cy="96" r="18" fill="#172536" stroke="#38bdf8" stroke-width="3" />
+        <polygon points="600,83 613,96 600,109 587,96" fill="none" stroke="#facc15" stroke-width="2.5" />
+
+        <!-- Upper temple entablature / carved frieze -->
+        <rect x="170" y="175" width="860" height="44" rx="3" fill="url(#templeStone)" stroke="#6d3f1a" stroke-width="3" />
+        <rect x="195" y="187" width="810" height="20" fill="#a86d39" stroke="#6d3f1a" stroke-width="2" />
+
+        <!-- Carved geometric glyphs along frieze -->
+        <g stroke="#f3d5a5" stroke-width="2" fill="none" opacity="0.85">
+          <polygon points="245,197 255,190 265,197 255,204" />
+          <polygon points="345,197 355,190 365,197 355,204" />
+          <polygon points="445,197 455,190 465,197 455,204" />
+          <polygon points="735,197 745,190 755,197 745,204" />
+          <polygon points="835,197 845,190 855,197 845,204" />
+          <polygon points="935,197 945,190 955,197 945,204" />
+        </g>
+
+        <!-- Inner shadowed sanctuary behind columns -->
+        <rect x="220" y="219" width="760" height="425" fill="url(#templeShadow)" />
+        <path d="M 430 644 L 430 330 Q 600 225 770 330 L 770 644 Z" fill="#2a190c" opacity="0.72" />
+
+        <!-- Four grand carved sandstone columns -->
+        <g>
+          <!-- Outer Left Column -->
+          <rect x="200" y="219" width="56" height="20" fill="#e6be89" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="208" y="239" width="40" height="385" fill="url(#columnGrad)" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="198" y="624" width="60" height="20" fill="#b47840" stroke="#6d3f1a" stroke-width="2" />
+
+          <!-- Inner Left Column -->
+          <rect x="312" y="219" width="56" height="20" fill="#e6be89" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="320" y="239" width="40" height="385" fill="url(#columnGrad)" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="310" y="624" width="60" height="20" fill="#b47840" stroke="#6d3f1a" stroke-width="2" />
+
+          <!-- Inner Right Column -->
+          <rect x="832" y="219" width="56" height="20" fill="#e6be89" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="840" y="239" width="40" height="385" fill="url(#columnGrad)" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="830" y="624" width="60" height="20" fill="#b47840" stroke="#6d3f1a" stroke-width="2" />
+
+          <!-- Outer Right Column -->
+          <rect x="944" y="219" width="56" height="20" fill="#e6be89" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="952" y="239" width="40" height="385" fill="url(#columnGrad)" stroke="#6d3f1a" stroke-width="2" />
+          <rect x="942" y="624" width="60" height="20" fill="#b47840" stroke="#6d3f1a" stroke-width="2" />
+        </g>
+
+        <!-- Stepped temple foundation & desert plinth -->
+        <rect x="145" y="644" width="910" height="24" fill="url(#templeStone)" stroke="#6d3f1a" stroke-width="2.5" />
+        <rect x="105" y="668" width="990" height="26" fill="#b47840" stroke="#6d3f1a" stroke-width="2.5" />
+        <rect x="65" y="694" width="1070" height="26" fill="#8b5528" stroke="#5a3314" stroke-width="2.5" />
+      </svg>
+    </div>
+
+    <!-- Centered temple courtyard menu card -->
+    <div id="mainMenuCard" class="menu-card">
+      <div class="temple-crest" aria-hidden="true">
+        <span class="crest-line"></span>
+        <span class="crest-glyph">◇</span>
+        <span class="crest-line"></span>
+      </div>
+
+      <p class="menu-eyebrow">Ancient Sandstone Trials</p>
+      <h1 class="menu-title">Glyph Micrometer</h1>
+      <p class="menu-tagline">
+        Measure the ruins, balance across sandstone spans, and awaken the lost glyphs.
+      </p>
+
+      <nav class="menu-actions" aria-label="Main menu actions">
+        <button id="startGameBtn" class="menu-btn menu-btn-primary" type="button">
+          Start Game
+        </button>
+        <button id="levelSelectBtn" class="menu-btn menu-btn-secondary" type="button">
+          Level Selection
+        </button>
+        <button id="howToPlayBtn" class="menu-btn menu-btn-secondary" type="button">
+          How to Play
+        </button>
+      </nav>
+
+      <p class="menu-version">Phase 2 · Checkpoint 1</p>
+    </div>
+
+    <!-- Functional Level Selection panel inside the temple courtyard -->
+    <div id="levelSelectPanel" class="menu-card menu-subpanel is-hidden" role="dialog" aria-labelledby="levelSelectHeading">
+      <div class="temple-crest" aria-hidden="true">
+        <span class="crest-line"></span>
+        <span class="crest-glyph">◇</span>
+        <span class="crest-line"></span>
+      </div>
+      <h2 id="levelSelectHeading" class="subpanel-title">Level Selection</h2>
+      <p class="subpanel-subtitle">Choose an ancient sandstone trial to enter.</p>
+
+      <div class="level-list" role="list">
+        <button class="level-item is-selected" type="button" data-level="1" data-level-name="Sunlit Span">
+          <span class="level-meta">
+            <span class="level-name">Level 1 · Sunlit Span</span>
+            <span class="level-desc">Single narrow sandstone bridge</span>
+          </span>
+          <span class="level-badge level-badge-open">Unlocked</span>
+        </button>
+
+        <button class="level-item is-locked" type="button" data-level="2" data-level-name="Narrow Causeway">
+          <span class="level-meta">
+            <span class="level-name">Level 2 · Narrow Causeway</span>
+            <span class="level-desc">Stepped canyon crossings</span>
+          </span>
+          <span class="level-badge level-badge-locked">Locked</span>
+        </button>
+
+        <button class="level-item is-locked" type="button" data-level="3" data-level-name="Temple Sanctum">
+          <span class="level-meta">
+            <span class="level-name">Level 3 · Temple Sanctum</span>
+            <span class="level-desc">Precision glyph alignment</span>
+          </span>
+          <span class="level-badge level-badge-locked">Locked</span>
+        </button>
+      </div>
+
+      <p id="levelSelectFeedback" class="menu-notice" role="status" aria-live="polite">
+        Selected: Level 1 · Sunlit Span
+      </p>
+
+      <div class="subpanel-actions">
+        <button id="playSelectedLevelBtn" class="menu-btn menu-btn-primary" type="button">
+          Enter Selected Level
+        </button>
+        <button id="closeLevelSelectBtn" class="menu-btn menu-btn-secondary" type="button">
+          Back to Menu
+        </button>
+      </div>
+    </div>
+
+    <!-- Functional How to Play panel inside the temple courtyard -->
+    <div id="howToPlayPanel" class="menu-card menu-subpanel is-hidden" role="dialog" aria-labelledby="howToPlayHeading">
+      <div class="temple-crest" aria-hidden="true">
+        <span class="crest-line"></span>
+        <span class="crest-glyph">◇</span>
+        <span class="crest-line"></span>
+      </div>
+      <h2 id="howToPlayHeading" class="subpanel-title">How to Play</h2>
+      <p class="subpanel-subtitle">Master the ancient art of precision measurement.</p>
+
+      <ol class="guide-steps">
+        <li>
+          <strong>Inspect the Ruins:</strong> Study the starting platform, narrow sandstone bridge, and destination glyph.
+        </li>
+        <li>
+          <strong>Measure Carefully:</strong> Gauge span distances accurately before guiding the marble (controls arrive in Phase 3).
+        </li>
+        <li>
+          <strong>Reach the Glyph:</strong> Keep the marble centered across the bridge to arrive safely on the destination platform.
+        </li>
+      </ol>
+
+      <div class="subpanel-actions">
+        <button id="closeHowToPlayBtn" class="menu-btn menu-btn-secondary" type="button">
+          Back to Menu
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Existing Game Screen (revealed when clicking Start Game) -->
+  <main id="gameScreen" class="game-shell is-hidden" aria-label="Game Screen">
     <!-- Basic game title and description -->
     <header class="game-header">
-      <h1>Glyph Micrometer</h1>
+      <div class="game-header-top">
+        <h1>Glyph Micrometer</h1>
+        <button id="backToMenuBtn" class="back-btn" type="button">Main Menu</button>
+      </div>
       <p class="game-subtitle">A 2D precision glyph-measuring and calibration game.</p>
     </header>
 
@@ -21,7 +219,7 @@
     <section class="game-info" aria-label="Game information">
       <div class="info-item">
         <span class="info-label">Stage</span>
-        <span class="info-value">Phase 1 · Checkpoint 3</span>
+        <span class="info-value">Phase 2 · Checkpoint 1</span>
       </div>
       <div class="info-item">
         <span class="info-label">Canvas</span>
