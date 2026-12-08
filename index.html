@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 6 · Checkpoint 3</p>
+      <p class="menu-version">Phase 7 · Checkpoint 1</p>
     </div>
 
     <!-- Functional 10-Level Map panel inside the temple courtyard -->
@@ -190,7 +190,7 @@
           <strong>Move the Marble:</strong> Use <strong>Left / Right Arrow</strong> or <strong>A / D</strong> to roll across platforms and calibrated bridges.
         </li>
         <li>
-          <strong>Calibrate Bridges:</strong> Use <strong>Up / Down Arrow</strong> or <strong>W / S</strong> to align each bridge. In Level 2, switch bridges with <strong>1 / 2</strong>, <strong>Tab</strong>, or the bridge buttons.
+          <strong>Calibrate Bridges:</strong> Use <strong>Up / Down Arrow</strong> or <strong>W / S</strong> to align each bridge. In multi-bridge levels, switch bridges with <strong>1 / 2 / 3</strong>, <strong>Tab</strong>, or the bridge buttons.
         </li>
         <li>
           <strong>Reach the Glyph:</strong> Cross safely to the destination platform, or use <strong>Retry</strong> / <strong>Reset Game</strong> anytime.
@@ -322,7 +322,10 @@
           <button id="selectBridge2Btn" class="bridge-select-btn" type="button">
             Bridge 2 (75.00 mm)
           </button>
-          <span class="bridge-switch-hint">Switch: <kbd class="keycap">1</kbd> <kbd class="keycap">2</kbd> or <kbd class="keycap">Tab</kbd></span>
+          <button id="selectBridge3Btn" class="bridge-select-btn is-hidden" type="button">
+            Bridge 3 (55.00 mm)
+          </button>
+          <span class="bridge-switch-hint">Switch: <kbd class="keycap">1</kbd> <kbd class="keycap">2</kbd> <kbd id="keyHint3" class="keycap is-hidden">3</kbd> or <kbd class="keycap">Tab</kbd></span>
         </div>
       </div>
 
@@ -404,7 +407,7 @@
       </div>
       <ul class="instructions-list">
         <li><strong>Move Marble:</strong> Hold <strong>Left / Right Arrow</strong> or <strong>A / D</strong> keys to roll across platforms and calibrated bridges.</li>
-        <li><strong>Calibrate Bridges:</strong> Hold <strong>Up / Down Arrow</strong> or <strong>W / S</strong> to align the active bridge. In Level 2, switch with <strong>1 / 2</strong> or <strong>Tab</strong>.</li>
+        <li><strong>Calibrate Bridges:</strong> Hold <strong>Up / Down Arrow</strong> or <strong>W / S</strong> to align the active bridge. Switch bridges with <strong>1 / 2 / 3</strong> or <strong>Tab</strong>.</li>
         <li><strong>Reach the Glyph:</strong> Cross every span without falling into the canyon, or click <strong>Reset Game</strong> anytime.</li>
       </ul>
     </section>

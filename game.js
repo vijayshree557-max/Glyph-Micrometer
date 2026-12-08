@@ -52,6 +52,8 @@ const bridgeCalibrationBadge = document.getElementById("bridgeCalibrationBadge")
 const bridgeSelectorRow = document.getElementById("bridgeSelectorRow");
 const selectBridge1Btn = document.getElementById("selectBridge1Btn");
 const selectBridge2Btn = document.getElementById("selectBridge2Btn");
+const selectBridge3Btn = document.getElementById("selectBridge3Btn");
+const keyHint3 = document.getElementById("keyHint3");
 
 const attemptOverlay = document.getElementById("attemptOverlay");
 const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
@@ -81,7 +83,7 @@ const ARENA_CONFIG = {
 const LEVEL_MAP = [
   { number: 1, name: "Basic Calibration", desc: "Calibrate one sandstone bridge" },
   { number: 2, name: "Two Bridge Challenge", desc: "Calibrate two separate bridges" },
-  { number: 3, name: "Temple Sanctum", desc: "Precision glyph alignment" },
+  { number: 3, name: "Multiple Bridges", desc: "Three stepped sanctum bridges" },
   { number: 4, name: "Sunlit Causeway", desc: "Elevated desert crossing" },
   { number: 5, name: "Twin Obelisks", desc: "Dual counterweight spans" },
   { number: 6, name: "Shifting Sands", desc: "Tight micrometer tolerances" },
@@ -167,6 +169,65 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 100, y: 294 }
+  },
+  3: {
+    number: 3,
+    name: "Multiple Bridges",
+    subtitle: "Level 3 · Multiple Bridges — Stepped Sanctum",
+    arenaTitle: "LEVEL 3 · MULTIPLE BRIDGES",
+    arenaHint: "Objective: Align B1 (35 mm), B2 (80 mm) & B3 (55 mm) at each terrace → GLYPH",
+    objectiveHtml:
+      "Calibrate all three stepped bridges flush with each terrace: <strong>B1 (35.00 mm)</strong>, <strong>B2 (80.00 mm)</strong>, and <strong>B3 (55.00 mm)</strong>, then cross to the glyph.",
+    failTip:
+      "Align each bridge flush with the terrace you are leaving (35.00 mm, 80.00 mm, 55.00 mm) before rolling across.",
+    winMessage:
+      "You mastered all three stepped sandstone bridges and reached the sanctum glyph!",
+    rewardScore: 300,
+    startPlatform: { x: 24, y: 240, width: 92, height: 260, label: "START" },
+    middlePlatforms: [
+      { x: 224, y: 270, width: 96, height: 230, label: "STEP 1" },
+      { x: 428, y: 300, width: 96, height: 200, label: "STEP 2" }
+    ],
+    destPlatform: { x: 632, y: 330, width: 144, height: 170, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 116,
+        width: 108,
+        height: 18,
+        minY: 175,
+        maxY: 275,
+        targetY: 240,
+        targetValue: 35,
+        tolerance: 1.75
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 320,
+        width: 108,
+        height: 18,
+        minY: 250,
+        maxY: 350,
+        targetY: 270,
+        targetValue: 80,
+        tolerance: 1.75
+      },
+      {
+        id: 3,
+        label: "B3",
+        x: 524,
+        width: 108,
+        height: 18,
+        minY: 255,
+        maxY: 355,
+        targetY: 300,
+        targetValue: 55,
+        tolerance: 1.75
+      }
+    ],
+    marbleStart: { x: 70, y: 224 }
   }
 };
 
@@ -185,7 +246,7 @@ const arena = {
   destPlatform: { ...LEVELS[1].destPlatform },
   bridges: [],
   activeBridgeIndex: 0,
-  autoSwitchedToBridge2: false,
+  autoSwitchedIndices: new Set(),
   marble: {
     radius: 16,
     startX: 152,
@@ -497,7 +558,7 @@ function loadLevel(levelNumber) {
     isCalibrated: false
   }));
   arena.activeBridgeIndex = 0;
-  arena.autoSwitchedToBridge2 = false;
+  arena.autoSwitchedIndices = new Set();
 
   arena.marble.startX = level.marbleStart.x;
   arena.marble.startY = level.marbleStart.y;
@@ -520,6 +581,20 @@ function loadLevel(levelNumber) {
   }
   if (bridgeSelectorRow) {
     bridgeSelectorRow.classList.toggle("is-hidden", arena.bridges.length <= 1);
+  }
+  const bridgeButtons = [selectBridge1Btn, selectBridge2Btn, selectBridge3Btn];
+  bridgeButtons.forEach((btn, idx) => {
+    if (!btn) {
+      return;
+    }
+    const cfg = arena.bridges[idx];
+    btn.classList.toggle("is-hidden", !cfg);
+    if (cfg) {
+      btn.textContent = `Bridge ${cfg.id} (${cfg.targetValue.toFixed(2)} mm)`;
+    }
+  });
+  if (keyHint3) {
+    keyHint3.classList.toggle("is-hidden", arena.bridges.length < 3);
   }
 
   // Sync selection highlight in Level Map
@@ -1067,7 +1142,7 @@ function syncBridgeCalibration() {
     const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
     if (arena.bridges.length > 1) {
       bridgeCalibrationBadge.textContent = allCalibrated
-        ? "Both Calibrated ✓"
+        ? `All ${arena.bridges.length} Calibrated ✓`
         : activeBridge.isCalibrated
           ? `Bridge ${activeBridge.id} Calibrated ✓`
           : `Adjust Bridge ${activeBridge.id}`;
@@ -1080,14 +1155,13 @@ function syncBridgeCalibration() {
     }
   }
 
-  if (selectBridge1Btn && arena.bridges[0]) {
-    selectBridge1Btn.classList.toggle("is-active", arena.activeBridgeIndex === 0);
-    selectBridge1Btn.classList.toggle("is-calibrated", arena.bridges[0].isCalibrated);
-  }
-  if (selectBridge2Btn && arena.bridges[1]) {
-    selectBridge2Btn.classList.toggle("is-active", arena.activeBridgeIndex === 1);
-    selectBridge2Btn.classList.toggle("is-calibrated", arena.bridges[1].isCalibrated);
-  }
+  const bridgeButtons = [selectBridge1Btn, selectBridge2Btn, selectBridge3Btn];
+  bridgeButtons.forEach((btn, idx) => {
+    if (btn && arena.bridges[idx]) {
+      btn.classList.toggle("is-active", arena.activeBridgeIndex === idx);
+      btn.classList.toggle("is-calibrated", arena.bridges[idx].isCalibrated);
+    }
+  });
 }
 
 /**
@@ -1278,7 +1352,7 @@ function updateMarbleMovement(dt) {
   let nextX = marble.x + marble.vx * dt;
   let blockedByEdge = false;
 
-  // Collision against raised uncalibrated bridge edges
+  // Collision against raised uncalibrated bridge edges (or higher stepped bridges)
   for (const bridge of arena.bridges) {
     const bridgeLeft = bridge.x;
     const bridgeRight = bridge.x + bridge.width;
@@ -1286,7 +1360,11 @@ function updateMarbleMovement(dt) {
       marble.y + marble.radius > bridge.y + 2 &&
       marble.y - marble.radius < bridge.y + bridge.height;
 
-    if (!bridge.isCalibrated && bridge.y < bridge.targetY && overlapsBridgeVertically) {
+    const blocksAsRaisedStep =
+      (!bridge.isCalibrated && bridge.y < bridge.targetY) ||
+      bridge.y < marble.y + marble.radius - 8;
+
+    if (blocksAsRaisedStep && overlapsBridgeVertically) {
       if (marble.x <= bridgeLeft && nextX + marble.radius > bridgeLeft) {
         nextX = bridgeLeft - marble.radius;
         marble.vx = 0;
@@ -1338,17 +1416,21 @@ function updateMarbleMovement(dt) {
   const deltaX = marble.x - prevX;
   marble.rotation += deltaX / marble.radius;
 
-  // In Level 2, smoothly switch dial focus to Bridge 2 once the marble reaches the middle platform
-  if (
-    arena.bridges.length > 1 &&
-    !arena.autoSwitchedToBridge2 &&
-    marble.isGrounded &&
-    arena.middlePlatforms[0] &&
-    marble.x >= arena.middlePlatforms[0].x + marble.radius &&
-    !arena.bridges[1].isCalibrated
-  ) {
-    arena.autoSwitchedToBridge2 = true;
-    setActiveBridge(1);
+  // In multi-bridge levels, smoothly switch dial focus when stepping onto an intermediate terrace
+  if (arena.bridges.length > 1 && marble.isGrounded) {
+    arena.middlePlatforms.forEach((platform, idx) => {
+      const nextBridgeIndex = idx + 1;
+      if (
+        !arena.autoSwitchedIndices.has(nextBridgeIndex) &&
+        arena.bridges[nextBridgeIndex] &&
+        !arena.bridges[nextBridgeIndex].isCalibrated &&
+        marble.x >= platform.x + marble.radius &&
+        marble.x <= platform.x + platform.width
+      ) {
+        arena.autoSwitchedIndices.add(nextBridgeIndex);
+        setActiveBridge(nextBridgeIndex);
+      }
+    });
   }
 
   // 1. Check if marble fell off a bridge or platform into the canyon
@@ -1505,7 +1587,7 @@ function restartAttempt() {
     arena.marble.vy = 0;
     arena.marble.isGrounded = true;
     arena.marble.rotation = 0;
-    arena.autoSwitchedToBridge2 = false;
+    arena.autoSwitchedIndices = new Set();
     setActiveBridge(0);
     hudState.marbleStatus = "Stationary";
   }
@@ -1696,6 +1778,10 @@ function initApp() {
     selectBridge2Btn.addEventListener("click", () => setActiveBridge(1));
   }
 
+  if (selectBridge3Btn) {
+    selectBridge3Btn.addEventListener("click", () => setActiveBridge(2));
+  }
+
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", openMainMenu);
   }
@@ -1732,13 +1818,17 @@ function initApp() {
         setActiveBridge(0);
         return;
       }
-      if (event.key === "2") {
+      if (event.key === "2" && arena.bridges.length >= 2) {
         setActiveBridge(1);
+        return;
+      }
+      if (event.key === "3" && arena.bridges.length >= 3) {
+        setActiveBridge(2);
         return;
       }
       if (event.key === "Tab") {
         event.preventDefault();
-        setActiveBridge(arena.activeBridgeIndex === 0 ? 1 : 0);
+        setActiveBridge((arena.activeBridgeIndex + 1) % arena.bridges.length);
         return;
       }
     }
