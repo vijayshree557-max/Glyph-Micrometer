@@ -598,6 +598,55 @@ body {
   color: var(--sand-light);
 }
 
+/* On-screen keyboard control keycap hints */
+.controls-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.controls-hint-label {
+  color: var(--sand-light);
+  font-weight: 600;
+}
+
+.controls-divider {
+  color: var(--sand-gold);
+  margin: 0 2px;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #4b2d16 0%, #2b180b 100%);
+  border: 1px solid var(--sand-gold);
+  box-shadow: 0 2px 0 #140b05, inset 0 1px 0 rgba(243, 213, 165, 0.25);
+  color: var(--sand-cream);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition:
+    background 0.12s var(--ease-smooth),
+    border-color 0.12s var(--ease-smooth),
+    color 0.12s var(--ease-smooth),
+    transform 0.12s var(--ease-smooth);
+}
+
+.keycap.is-active {
+  background: linear-gradient(180deg, #56ccf2 0%, var(--relic-cyan-deep) 100%);
+  border-color: #93e2fd;
+  color: #06253b;
+  transform: translateY(1px);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
 /* How to Play instructions panel below canvas */
 .hud-instructions {
   width: 100%;

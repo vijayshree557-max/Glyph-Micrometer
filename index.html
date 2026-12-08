@@ -186,13 +186,13 @@
 
       <ol class="guide-steps">
         <li>
-          <strong>Inspect the Ruins:</strong> Study the starting platform, narrow sandstone bridge, and destination glyph.
+          <strong>Move the Marble:</strong> Use the <strong>Left / Right Arrow</strong> keys or <strong>A / D</strong> keys to roll smoothly across the arena.
         </li>
         <li>
-          <strong>Measure Carefully:</strong> Gauge span distances accurately before guiding the marble (controls arrive in Phase 3).
+          <strong>Observe the Ruins:</strong> Study the starting sandstone platform, canyon span, and destination glyph.
         </li>
         <li>
-          <strong>Reach the Glyph:</strong> Keep the marble centered across the bridge to arrive safely on the destination platform.
+          <strong>Reset Anytime:</strong> Use <strong>Reset Game</strong> in the HUD to return the marble to its starting position.
         </li>
       </ol>
 
@@ -245,8 +245,17 @@
       <canvas id="gameCanvas" width="800" height="500">
         Your browser does not support the HTML5 canvas element.
       </canvas>
-      <div class="canvas-meta-bar" aria-label="Canvas status">
+      <div class="canvas-meta-bar" aria-label="Canvas status and keyboard controls">
         <span>Canvas: <strong id="canvasDimensions">800 × 500</strong></span>
+        <div class="controls-hint" aria-label="Keyboard controls">
+          <span class="controls-hint-label">Move Left:</span>
+          <kbd id="keyHintLeftArrow" class="keycap">←</kbd>
+          <kbd id="keyHintA" class="keycap">A</kbd>
+          <span class="controls-divider" aria-hidden="true">·</span>
+          <span class="controls-hint-label">Move Right:</span>
+          <kbd id="keyHintRightArrow" class="keycap">→</kbd>
+          <kbd id="keyHintD" class="keycap">D</kbd>
+        </div>
         <span>Status: <strong id="gameStatus">Connecting...</strong></span>
       </div>
     </section>
@@ -255,11 +264,11 @@
     <section class="hud-instructions" aria-label="How to Play instructions">
       <div class="instructions-header">
         <h2>How to Play</h2>
-        <span class="instructions-badge">Trial Guide</span>
+        <span class="instructions-badge">Keyboard Controls</span>
       </div>
       <ul class="instructions-list">
+        <li><strong>Move Marble:</strong> Hold <strong>Left / Right Arrow</strong> or <strong>A / D</strong> keys to roll smoothly within the arena.</li>
         <li><strong>Observe the Span:</strong> Check the gap between the starting sandstone platform and the destination glyph.</li>
-        <li><strong>Read the Micrometer:</strong> Use the Micrometer Reading in the HUD to gauge precision measurements (controls arriving in Phase 3).</li>
         <li><strong>Reset Anytime:</strong> Click <strong>Reset Game</strong> to restore the marble, score, and micrometer reading to their starting state.</li>
       </ul>
     </section>

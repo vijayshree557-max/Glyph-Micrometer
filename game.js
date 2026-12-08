@@ -27,6 +27,10 @@ const resetGameBtn = document.getElementById("resetGameBtn");
 const canvas = document.getElementById("gameCanvas");
 const statusElement = document.getElementById("gameStatus");
 const dimensionsElement = document.getElementById("canvasDimensions");
+const keyHintLeftArrow = document.getElementById("keyHintLeftArrow");
+const keyHintA = document.getElementById("keyHintA");
+const keyHintRightArrow = document.getElementById("keyHintRightArrow");
+const keyHintD = document.getElementById("keyHintD");
 
 const hudState = {
   levelNumber: 1,
@@ -407,10 +411,34 @@ function updateHud() {
 }
 
 /**
- * Returns true when the game screen is currently visible.
+ * Returns true only when the game screen is active and visible.
  */
 function isGameScreenActive() {
-  return Boolean(gameScreen && !gameScreen.classList.contains("is-hidden"));
+  return Boolean(
+    gameScreen &&
+      !gameScreen.classList.contains("is-hidden") &&
+      mainMenuScreen &&
+      mainMenuScreen.classList.contains("is-hidden") &&
+      !document.hidden
+  );
+}
+
+/**
+ * Highlights or unhighlights on-screen keycap hints.
+ */
+function syncKeyHints() {
+  if (keyHintLeftArrow) {
+    keyHintLeftArrow.classList.toggle("is-active", keysPressed.left);
+  }
+  if (keyHintA) {
+    keyHintA.classList.toggle("is-active", keysPressed.left);
+  }
+  if (keyHintRightArrow) {
+    keyHintRightArrow.classList.toggle("is-active", keysPressed.right);
+  }
+  if (keyHintD) {
+    keyHintD.classList.toggle("is-active", keysPressed.right);
+  }
 }
 
 /**
@@ -419,6 +447,7 @@ function isGameScreenActive() {
 function clearMovementKeys() {
   keysPressed.left = false;
   keysPressed.right = false;
+  syncKeyHints();
 }
 
 /**
@@ -663,24 +692,57 @@ function initApp() {
       return;
     }
 
-    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-      }
+    const target = event.target;
+    const isTypingTarget =
+      target instanceof HTMLElement &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable);
+    if (isTypingTarget) {
+      return;
+    }
+
+    const scrollKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+    if (scrollKeys.includes(event.key)) {
+      event.preventDefault();
+    } else if (event.key === " " && !(target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+    }
+
+    const isLeftKey =
+      event.key === "ArrowLeft" || event.key === "a" || event.key === "A" || event.code === "KeyA";
+    const isRightKey =
+      event.key === "ArrowRight" || event.key === "d" || event.key === "D" || event.code === "KeyD";
+
+    if (isLeftKey) {
       keysPressed.left = true;
-    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-      }
+      syncKeyHints();
+    } else if (isRightKey) {
       keysPressed.right = true;
+      syncKeyHints();
     }
   });
 
   document.addEventListener("keyup", (event) => {
-    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+    const isLeftKey =
+      event.key === "ArrowLeft" || event.key === "a" || event.key === "A" || event.code === "KeyA";
+    const isRightKey =
+      event.key === "ArrowRight" || event.key === "d" || event.key === "D" || event.code === "KeyD";
+
+    if (isLeftKey) {
       keysPressed.left = false;
-    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+      syncKeyHints();
+    } else if (isRightKey) {
       keysPressed.right = false;
+      syncKeyHints();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearMovementKeys();
+      lastFrameTime = 0;
     }
   });
 
