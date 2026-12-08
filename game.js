@@ -212,7 +212,7 @@ function drawSceneLabel(ctx) {
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "13px system-ui, sans-serif";
-  ctx.fillText("Phase 2 · Checkpoint 2 — Sandstone Game Screen", 24, 54);
+  ctx.fillText("Phase 2 · Checkpoint 3 — Sandstone Game Screen", 24, 54);
 }
 
 /**
