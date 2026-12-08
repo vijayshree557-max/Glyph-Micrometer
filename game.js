@@ -17,6 +17,9 @@ const levelMapGrid = document.getElementById("levelMapGrid");
 const levelMapProgressText = document.getElementById("levelMapProgressText");
 const levelMapProgressFill = document.getElementById("levelMapProgressFill");
 const resetProgressBtn = document.getElementById("resetProgressBtn");
+const resetConfirmBox = document.getElementById("resetConfirmBox");
+const confirmResetProgressBtn = document.getElementById("confirmResetProgressBtn");
+const cancelResetProgressBtn = document.getElementById("cancelResetProgressBtn");
 
 // Grab HUD elements and Reset button from index.html
 const gameHud = document.getElementById("gameHud");
@@ -57,7 +60,7 @@ const attemptTitle = document.getElementById("attemptTitle");
 const attemptStats = document.getElementById("attemptStats");
 const completedLevelValue = document.getElementById("completedLevelValue");
 const completedScoreValue = document.getElementById("completedScoreValue");
-const completedTotalScoreValue = document.getElementById("completedTotalScoreValue");
+const completedBestScoreValue = document.getElementById("completedBestScoreValue");
 const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
@@ -65,6 +68,8 @@ const nextLevelBtn = document.getElementById("nextLevelBtn");
 const PROGRESS_STORAGE_KEY = "glyphMicrometerProgress";
 let highestUnlockedLevel = 1;
 const completedLevels = new Set();
+let bestScores = {};
+let savedSelectedLevel = 1;
 
 // Logical canvas dimensions
 const ARENA_CONFIG = {
@@ -98,7 +103,7 @@ const LEVELS = {
       "Calibrate the sandstone bridge to <strong>65.00 mm</strong> (↑/↓ or W/S), then roll the marble across to the destination glyph (←/→ or A/D).",
     failTip: "Calibrate the sandstone bridge to 65.00 mm and stay on the platforms before crossing.",
     winMessage:
-      "You calibrated the sandstone bridge and guided the marble safely to the glyph! (+100 Score)",
+      "You calibrated the sandstone bridge and guided the marble safely to the glyph!",
     rewardScore: 100,
     startPlatform: { x: 64, y: 310, width: 176, height: 190, label: "START" },
     middlePlatforms: [],
@@ -130,7 +135,7 @@ const LEVELS = {
     failTip:
       "Calibrate Bridge 1 to 40.00 mm and Bridge 2 to 75.00 mm before crossing each canyon span.",
     winMessage:
-      "You calibrated both sandstone bridges and guided the marble across the twin spans! (+200 Score)",
+      "You calibrated both sandstone bridges and guided the marble across the twin spans!",
     rewardScore: 200,
     startPlatform: { x: 40, y: 310, width: 120, height: 190, label: "START" },
     middlePlatforms: [{ x: 310, y: 310, width: 130, height: 190, label: "MID" }],
@@ -229,7 +234,30 @@ function computeBridgeY(bridge, dialVal) {
 }
 
 /**
- * Loads saved unlock and completion progress safely from localStorage.
+ * Returns the sum of saved best scores across all completed levels.
+ */
+function getTotalBestScore() {
+  return Object.values(bestScores).reduce((sum, val) => sum + (Number(val) || 0), 0);
+}
+
+/**
+ * Calculates score for completing a level based on base reward + calibration precision.
+ */
+function calculateAttemptScore(level) {
+  let precisionRatioSum = 0;
+  arena.bridges.forEach((bridge) => {
+    const err = Math.abs(bridge.dialValue - bridge.targetValue);
+    const accuracy = Math.max(0, 1 - err / bridge.tolerance);
+    precisionRatioSum += accuracy;
+  });
+  const avgPrecision =
+    arena.bridges.length > 0 ? precisionRatioSum / arena.bridges.length : 0;
+  const precisionBonus = Math.round(avgPrecision * 50);
+  return level.rewardScore + precisionBonus;
+}
+
+/**
+ * Loads saved unlock, completion, best scores, and selected level safely from localStorage.
  */
 function loadProgress() {
   try {
@@ -253,13 +281,30 @@ function loadProgress() {
         }
       });
     }
+    if (parsed.bestScores && typeof parsed.bestScores === "object") {
+      bestScores = {};
+      Object.entries(parsed.bestScores).forEach(([key, val]) => {
+        const lvl = Number(key);
+        const scoreVal = Number(val);
+        if (lvl >= 1 && lvl <= LEVEL_MAP.length && Number.isFinite(scoreVal) && scoreVal >= 0) {
+          bestScores[lvl] = Math.floor(scoreVal);
+        }
+      });
+    }
+    if (typeof parsed.lastSelectedLevel === "number") {
+      const cand = Math.floor(parsed.lastSelectedLevel);
+      if (isLevelUnlocked(cand) && LEVELS[cand]) {
+        savedSelectedLevel = cand;
+      }
+    }
+    hudState.score = getTotalBestScore();
   } catch {
     // Ignore storage errors if unavailable
   }
 }
 
 /**
- * Saves unlock and completion progress safely to localStorage.
+ * Saves unlock, completion, best scores, and last selected level safely to localStorage.
  */
 function saveProgress() {
   try {
@@ -267,7 +312,9 @@ function saveProgress() {
       PROGRESS_STORAGE_KEY,
       JSON.stringify({
         highestUnlockedLevel,
-        completedLevels: Array.from(completedLevels).sort((a, b) => a - b)
+        completedLevels: Array.from(completedLevels).sort((a, b) => a - b),
+        bestScores,
+        lastSelectedLevel: hudState.levelNumber
       })
     );
   } catch {
@@ -276,30 +323,64 @@ function saveProgress() {
 }
 
 /**
- * Marks a level completed and unlocks the next sequential level if still locked.
+ * Marks a level completed, records its best score, and unlocks the next sequential level.
  */
-function unlockNextLevel(completedLevelNumber) {
+function recordLevelCompletion(completedLevelNumber, attemptScore) {
   completedLevels.add(completedLevelNumber);
+
+  const prevBest = bestScores[completedLevelNumber] || 0;
+  const isNewBest = attemptScore > prevBest;
+  if (isNewBest) {
+    bestScores[completedLevelNumber] = attemptScore;
+  }
+
+  hudState.score = getTotalBestScore();
+
   const nextLevelNumber = Math.min(LEVEL_MAP.length, completedLevelNumber + 1);
   if (nextLevelNumber > highestUnlockedLevel) {
     highestUnlockedLevel = nextLevelNumber;
   }
+
   saveProgress();
   syncLevelSelectUI();
+
+  return {
+    bestScore: bestScores[completedLevelNumber],
+    isNewBest
+  };
 }
 
 /**
- * Resets progression back to Level 1 unlocked and Levels 2–10 locked.
+ * Shows or hides the Reset Progress confirmation box.
  */
-function resetProgress() {
+function toggleResetConfirmation(show) {
+  if (resetConfirmBox) {
+    resetConfirmBox.classList.toggle("is-hidden", !show);
+  }
+}
+
+/**
+ * Clears all saved progress from state and localStorage after user confirmation.
+ */
+function confirmResetProgress() {
   completedLevels.clear();
+  bestScores = {};
   highestUnlockedLevel = 1;
+  savedSelectedLevel = 1;
   hudState.score = 0;
-  saveProgress();
+
+  try {
+    window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors if unavailable
+  }
+
+  toggleResetConfirmation(false);
   loadLevel(1);
   syncLevelSelectUI();
   if (levelSelectFeedback) {
-    levelSelectFeedback.textContent = "Progress reset! Complete Level 1 to unlock Level 2.";
+    levelSelectFeedback.textContent =
+      "All saved progress has been reset! Complete Level 1 to unlock Level 2.";
   }
 }
 
@@ -362,12 +443,17 @@ function renderLevelMap() {
       }
     }
 
+    const bestScoreText =
+      completed && bestScores[entry.number]
+        ? `${entry.desc} · Best: ${bestScores[entry.number]}`
+        : entry.desc;
+
     card.innerHTML = `
       <span class="level-card-left">
         <span class="level-number-badge">${code}</span>
         <span class="level-meta">
           <span class="level-name">Level ${entry.number} · ${entry.name}</span>
-          <span class="level-desc">${entry.desc}</span>
+          <span class="level-desc">${bestScoreText}</span>
         </span>
       </span>
       <span class="level-badge ${badgeClass}">
@@ -882,6 +968,7 @@ function handleLevelSelect(button) {
   }
 
   loadLevel(levelNumber);
+  saveProgress();
 }
 
 /**
@@ -1096,8 +1183,10 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
       if (completedScoreValue) {
         completedScoreValue.textContent = `+${completionInfo.levelScore}`;
       }
-      if (completedTotalScoreValue) {
-        completedTotalScoreValue.textContent = String(completionInfo.totalScore);
+      if (completedBestScoreValue) {
+        completedBestScoreValue.textContent = completionInfo.isNewBest
+          ? `${completionInfo.bestScore} (New!)`
+          : String(completionInfo.bestScore);
       }
     }
   }
@@ -1297,12 +1386,12 @@ function updateMarbleMovement(dt) {
     marble.vx = 0;
     marble.vy = 0;
     clearMovementKeys();
-    hudState.score += level.rewardScore;
+    const attemptScore = calculateAttemptScore(level);
     hudState.marbleStatus = "Reached Glyph!";
 
-    // Record completion and unlock the next sequential level
+    // Record completion, save best score, and unlock the next sequential level
     const nextNumber = level.number + 1;
-    unlockNextLevel(level.number);
+    const { bestScore, isNewBest } = recordLevelCompletion(level.number, attemptScore);
 
     updateHud();
     if (statusElement) {
@@ -1320,8 +1409,9 @@ function updateMarbleMovement(dt) {
       `${level.winMessage} ${unlockNotice}`,
       {
         levelNumber: level.number,
-        levelScore: level.rewardScore,
-        totalScore: hudState.score
+        levelScore: attemptScore,
+        bestScore,
+        isNewBest
       }
     );
     return;
@@ -1431,7 +1521,7 @@ function restartAttempt() {
 function resetGame() {
   clearMovementKeys();
   attemptState = "playing";
-  hudState.score = 0;
+  hudState.score = getTotalBestScore();
   loadLevel(hudState.levelNumber);
   hideAttemptOutcome();
   initCanvasScene();
@@ -1564,11 +1654,22 @@ function initApp() {
   }
 
   if (resetProgressBtn) {
-    resetProgressBtn.addEventListener("click", resetProgress);
+    resetProgressBtn.addEventListener("click", () => toggleResetConfirmation(true));
+  }
+
+  if (confirmResetProgressBtn) {
+    confirmResetProgressBtn.addEventListener("click", confirmResetProgress);
+  }
+
+  if (cancelResetProgressBtn) {
+    cancelResetProgressBtn.addEventListener("click", () => toggleResetConfirmation(false));
   }
 
   if (closeLevelSelectBtn) {
-    closeLevelSelectBtn.addEventListener("click", () => showMenuPanel(mainMenuCard));
+    closeLevelSelectBtn.addEventListener("click", () => {
+      toggleResetConfirmation(false);
+      showMenuPanel(mainMenuCard);
+    });
   }
 
   if (closeHowToPlayBtn) {
@@ -1601,6 +1702,7 @@ function initApp() {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && mainMenuScreen && !mainMenuScreen.classList.contains("is-hidden")) {
+      toggleResetConfirmation(false);
       showMenuPanel(mainMenuCard);
       return;
     }
@@ -1707,10 +1809,10 @@ function initApp() {
   window.addEventListener("blur", clearMovementKeys);
   window.addEventListener("resize", initCanvasScene);
 
-  // Load saved progress, sync lock/map state, load Level 1 defaults, and render canvas
+  // Load saved progress, sync lock/map state, restore last unlocked level, and render canvas
   loadProgress();
   syncLevelSelectUI();
-  loadLevel(1);
+  loadLevel(savedSelectedLevel);
   initCanvasScene();
 }
 

@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 6 · Checkpoint 2</p>
+      <p class="menu-version">Phase 6 · Checkpoint 3</p>
     </div>
 
     <!-- Functional 10-Level Map panel inside the temple courtyard -->
@@ -149,6 +149,17 @@
 
       <!-- 10 selectable level cards rendered dynamically from LEVEL_MAP -->
       <div id="levelMapGrid" class="level-map-grid" role="list" aria-label="10-level expedition map"></div>
+
+      <!-- Confirmation box for Reset Progress -->
+      <div id="resetConfirmBox" class="reset-confirm-box is-hidden" role="alertdialog" aria-labelledby="resetConfirmText">
+        <p id="resetConfirmText" class="reset-confirm-text">
+          Reset all saved progress? This will clear your best scores and lock Levels 2–10.
+        </p>
+        <div class="reset-confirm-actions">
+          <button id="confirmResetProgressBtn" class="reset-confirm-btn" type="button">Yes, Reset Progress</button>
+          <button id="cancelResetProgressBtn" class="reset-cancel-btn" type="button">Cancel</button>
+        </div>
+      </div>
 
       <p id="levelSelectFeedback" class="menu-notice" role="status" aria-live="polite">
         Selected: Level 1 · Basic Calibration
@@ -351,8 +362,8 @@
                 <strong id="completedScoreValue" class="attempt-stat-value stat-gold">+100</strong>
               </div>
               <div class="attempt-stat">
-                <span class="attempt-stat-label">Total Score</span>
-                <strong id="completedTotalScoreValue" class="attempt-stat-value stat-cyan">100</strong>
+                <span class="attempt-stat-label">Best Score</span>
+                <strong id="completedBestScoreValue" class="attempt-stat-value stat-cyan">100</strong>
               </div>
             </div>
             <p id="attemptMessage" class="attempt-message">

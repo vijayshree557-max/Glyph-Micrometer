@@ -363,6 +363,64 @@ body {
   border-color: var(--sand-gold);
 }
 
+/* Inline Reset Progress confirmation dialog */
+.reset-confirm-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: rgba(127, 29, 29, 0.25);
+  border: 1.5px solid rgba(248, 113, 113, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reset-confirm-text {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #fee2e2;
+}
+
+.reset-confirm-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reset-confirm-btn,
+.reset-cancel-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-smooth), background-color 0.15s var(--ease-smooth);
+}
+
+.reset-confirm-btn {
+  background-color: #ef4444;
+  color: #fff;
+  border: 1px solid #fca5a5;
+}
+
+.reset-confirm-btn:hover {
+  background-color: #dc2626;
+  transform: translateY(-1px);
+}
+
+.reset-cancel-btn {
+  background-color: rgba(168, 109, 57, 0.25);
+  color: var(--sand-cream);
+  border: 1px solid var(--sand-gold);
+}
+
+.reset-cancel-btn:hover {
+  background-color: rgba(168, 109, 57, 0.42);
+  transform: translateY(-1px);
+}
+
 .level-map-progress-label {
   text-transform: uppercase;
   letter-spacing: 0.08em;
