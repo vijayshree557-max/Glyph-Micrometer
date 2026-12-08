@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 2 · Checkpoint 3</p>
+      <p class="menu-version">Phase 5 · Checkpoint 1</p>
     </div>
 
     <!-- Functional Level Selection panel inside the temple courtyard -->
@@ -135,10 +135,10 @@
       <p class="subpanel-subtitle">Choose an ancient sandstone trial to enter.</p>
 
       <div class="level-list" role="list">
-        <button class="level-item is-selected" type="button" data-level="1" data-level-name="Sunlit Span">
+        <button class="level-item is-selected" type="button" data-level="1" data-level-name="Basic Calibration">
           <span class="level-meta">
-            <span class="level-name">Level 1 · Sunlit Span</span>
-            <span class="level-desc">Single narrow sandstone bridge</span>
+            <span class="level-name">Level 1 · Basic Calibration</span>
+            <span class="level-desc">Calibrate one sandstone bridge to cross</span>
           </span>
           <span class="level-badge level-badge-open">Unlocked</span>
         </button>
@@ -161,7 +161,7 @@
       </div>
 
       <p id="levelSelectFeedback" class="menu-notice" role="status" aria-live="polite">
-        Selected: Level 1 · Sunlit Span
+        Selected: Level 1 · Basic Calibration
       </p>
 
       <div class="subpanel-actions">
@@ -211,7 +211,7 @@
       <div class="game-header-top">
         <div class="game-title-group">
           <h1>Glyph Micrometer</h1>
-          <p class="game-subtitle">Phase 2 · Checkpoint 3 — Sandstone Trials</p>
+          <p class="game-subtitle">Level 1 · Basic Calibration — Sunlit Span</p>
         </div>
         <div class="game-header-actions">
           <button id="resetGameBtn" class="hud-btn hud-btn-primary" type="button">Reset Game</button>
@@ -220,11 +220,19 @@
       </div>
     </header>
 
+    <!-- Level 1 Objective Banner -->
+    <section class="level-objective-bar" aria-label="Level Objective">
+      <span class="objective-badge">Objective</span>
+      <p id="levelObjectiveText" class="objective-text">
+        Calibrate the sandstone bridge to <strong>65.00 mm</strong> (↑/↓ or W/S), then roll the marble across to the destination glyph (←/→ or A/D).
+      </p>
+    </section>
+
     <!-- Professional Sandstone Game HUD -->
     <section id="gameHud" class="game-hud" aria-label="Game HUD">
       <div class="hud-card">
         <span class="hud-label">Current Level</span>
-        <span class="hud-value" id="hudLevel">Level 1 · Sunlit Span</span>
+        <span class="hud-value" id="hudLevel">Level 1 · Basic Calibration</span>
       </div>
       <div class="hud-card">
         <span class="hud-label">Player Score</span>

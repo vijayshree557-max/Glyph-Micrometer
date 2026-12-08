@@ -48,10 +48,20 @@ const attemptBadge = document.getElementById("attemptBadge");
 const attemptTitle = document.getElementById("attemptTitle");
 const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
+const levelObjectiveText = document.getElementById("levelObjectiveText");
+
+const LEVEL_1_CONFIG = {
+  number: 1,
+  name: "Basic Calibration",
+  targetCalibration: 65,
+  tolerance: 2.0,
+  objective:
+    "Calibrate the sandstone bridge to 65.00 mm (↑/↓ or W/S), then roll the marble across to the destination glyph (←/→ or A/D)."
+};
 
 const hudState = {
-  levelNumber: 1,
-  levelName: "Sunlit Span",
+  levelNumber: LEVEL_1_CONFIG.number,
+  levelName: LEVEL_1_CONFIG.name,
   score: 0,
   marbleStatus: "Stationary",
   micrometerReading: "0.00 mm"
@@ -75,8 +85,8 @@ const arena = {
     minY: 268,
     maxY: 388,
     targetY: 310,
-    targetValue: 65,
-    tolerance: 2.0,
+    targetValue: LEVEL_1_CONFIG.targetCalibration,
+    tolerance: LEVEL_1_CONFIG.tolerance,
     isCalibrated: false
   },
   marble: {
@@ -275,7 +285,7 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
   ctx.lineTo(x + width * 0.72, y + 96);
   ctx.stroke();
 
-  // Destination glyph pad
+  // Destination glyph pad and subtle beacon ring
   if (isDestination) {
     const padX = x + width / 2;
     const padY = y + 3;
@@ -287,6 +297,13 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
 
     ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
     ctx.fill();
+
+    // Vertical destination glyph beacon above the pad
+    const beaconGrad = ctx.createLinearGradient(padX, y - 44, padX, y);
+    beaconGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+    beaconGrad.addColorStop(1, "rgba(56, 189, 248, 0.35)");
+    ctx.fillStyle = beaconGrad;
+    ctx.fillRect(padX - 18, y - 44, 36, 44);
   }
 
   // Subtle carved platform label
@@ -494,11 +511,11 @@ function drawArenaHeader(ctx) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#3f2712";
   ctx.font = "bold 16px system-ui, sans-serif";
-  ctx.fillText("GLYPH MICROMETER · ARENA", 26, 36);
+  ctx.fillText(`LEVEL ${LEVEL_1_CONFIG.number} · ${LEVEL_1_CONFIG.name.toUpperCase()}`, 26, 36);
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "12px system-ui, sans-serif";
-  ctx.fillText("Level 1 · Sunlit Span — Move with ← → or A / D", 26, 54);
+  ctx.fillText("Objective: Calibrate bridge (65.00 mm) → Roll across to GLYPH", 26, 54);
 }
 
 /**
@@ -732,6 +749,9 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText) {
   if (attemptMessage) {
     attemptMessage.textContent = messageText;
   }
+  if (attemptRestartBtn) {
+    attemptRestartBtn.textContent = outcome === "won" ? "Play Level 1 Again" : "Retry Level 1";
+  }
   if (attemptOverlay) {
     attemptOverlay.classList.remove("is-hidden");
   }
@@ -901,7 +921,7 @@ function updateMarbleMovement(dt) {
     }
     showAttemptOutcome(
       "won",
-      "Trial Complete",
+      "Level 1 Complete",
       "Destination Reached!",
       "You calibrated the sandstone bridge and guided the marble safely to the glyph! (+100 Score)"
     );
@@ -979,9 +999,11 @@ function stopGameLoop() {
 }
 
 /**
- * Restarts the current attempt while preserving the player's dial calibration and score.
+ * Restarts the current attempt. After winning, resets the dial for a fresh calibration;
+ * after failing, preserves the dial position so the player can adjust from their last setting.
  */
 function restartAttempt() {
+  const wasWin = attemptState === "won";
   clearMovementKeys();
   attemptState = "playing";
   arena.marble.x = arena.marble.startX;
@@ -990,6 +1012,12 @@ function restartAttempt() {
   arena.marble.vy = 0;
   arena.marble.isGrounded = true;
   arena.marble.rotation = 0;
+  if (wasWin) {
+    micrometerState.value = 0;
+    micrometerState.displayValue = 0;
+    micrometerState.dialAngle = 0;
+    renderMicrometerDial();
+  }
   hudState.marbleStatus = "Stationary";
   hideAttemptOutcome();
   updateHud();
@@ -1146,6 +1174,11 @@ function initApp() {
     }
 
     if (!isGameScreenActive()) {
+      return;
+    }
+
+    if (attemptState !== "playing" && (event.key === "r" || event.key === "R")) {
+      restartAttempt();
       return;
     }
 
