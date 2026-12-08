@@ -94,7 +94,7 @@ const LEVEL_MAP = [
   { number: 6, name: "Multi-Node Control", desc: "Calibrate 3 ordered bridge nodes" },
   { number: 7, name: "Tide Current", desc: "Three bridges over shifting tide" },
   { number: 8, name: "Combined Obstacles", desc: "Wind, tide, timing & 3 bridges" },
-  { number: 9, name: "Golden Meridian", desc: "Master vernier precision" },
+  { number: 9, name: "Advanced Strategy", desc: "Plan sequence: B2 → B3 → B1" },
   { number: 10, name: "Crown of the Micrometer", desc: "Final ancient trial" }
 ];
 
@@ -522,6 +522,80 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 70, y: 249 }
+  },
+  9: {
+    number: 9,
+    name: "Advanced Strategy",
+    subtitle: "Level 9 · Advanced Strategy — Sequenced Bridges",
+    arenaTitle: "LEVEL 9 · ADVANCED STRATEGY",
+    arenaHint: "Sequence: Lock B2 (85 mm) → B3 (50 mm) → B1 (20 mm) · Counter Wind & Tide!",
+    objectiveHtml:
+      "Plan & lock in sequence: <strong>B2 (85.00 mm) → B3 (50.00 mm) → B1 (20.00 mm)</strong> (press <strong>Space</strong>), then cross all three spans against <strong>wind & tide</strong>!",
+    failTip:
+      "Lock the bridges in strict sequence (B2 85 mm → B3 50 mm → B1 20 mm) before crossing through the wind and tide.",
+    winMessage:
+      "Brilliant strategy! You executed the exact calibration sequence and conquered wind & tide!",
+    rewardScore: 900,
+    multiNode: true,
+    calibrationOrder: [1, 2, 0],
+    wind: {
+      enabled: true,
+      baseForce: -125,
+      gustAmplitude: 35,
+      gustSpeed: 1.35,
+      drag: 2.9
+    },
+    tide: {
+      enabled: true,
+      maxForce: 145,
+      cycleSpeed: 0.82,
+      drag: 2.9
+    },
+    startPlatform: { x: 24, y: 270, width: 92, height: 230, label: "START" },
+    middlePlatforms: [
+      { x: 224, y: 295, width: 96, height: 205, label: "PIER 1" },
+      { x: 428, y: 315, width: 96, height: 185, label: "PIER 2" }
+    ],
+    destPlatform: { x: 632, y: 335, width: 144, height: 165, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 116,
+        width: 108,
+        height: 18,
+        minY: 190,
+        maxY: 290,
+        targetY: 270,
+        targetValue: 20,
+        tolerance: 1.5
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 320,
+        width: 108,
+        height: 18,
+        minY: 280,
+        maxY: 380,
+        targetY: 295,
+        targetValue: 85,
+        tolerance: 1.5
+      },
+      {
+        id: 3,
+        label: "B3",
+        x: 524,
+        width: 108,
+        height: 18,
+        minY: 265,
+        maxY: 365,
+        targetY: 315,
+        targetValue: 50,
+        tolerance: 1.5
+      }
+    ],
+    marbleStart: { x: 70, y: 254 }
   }
 };
 
@@ -540,6 +614,7 @@ const arena = {
   destPlatform: { ...LEVELS[1].destPlatform },
   bridges: [],
   activeBridgeIndex: 0,
+  calibrationStep: 0,
   autoSwitchedIndices: new Set(),
   hasMovedThisAttempt: false,
   marble: {
@@ -858,6 +933,16 @@ function syncLevelSelectUI() {
 }
 
 /**
+ * Returns the ordered calibration index sequence for the given level.
+ */
+function getCalibrationOrder(level) {
+  if (Array.isArray(level.calibrationOrder) && level.calibrationOrder.length > 0) {
+    return level.calibrationOrder;
+  }
+  return arena.bridges.map((_, idx) => idx);
+}
+
+/**
  * Loads a level configuration into the arena and resets bridge/marble positions.
  */
 function loadLevel(levelNumber) {
@@ -883,7 +968,9 @@ function loadLevel(levelNumber) {
     isLockedIn: false,
     isAligned: false
   }));
-  arena.activeBridgeIndex = 0;
+  const order = getCalibrationOrder(level);
+  arena.calibrationStep = 0;
+  arena.activeBridgeIndex = order[0] || 0;
   arena.autoSwitchedIndices = new Set();
   arena.hasMovedThisAttempt = false;
   windState.time = 0;
@@ -1735,8 +1822,8 @@ function syncBridgeCalibration() {
     if (level.multiNode) {
       const allLocked = arena.bridges.every((b) => b.isLockedIn);
       bridgeCalibrationValue.textContent = allLocked
-        ? "All 3 Nodes Locked!"
-        : `Node ${activeBridge.id}: ${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
+        ? "All 3 Calibrated!"
+        : `${activeBridge.label}: ${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
     } else {
       const prefix = arena.bridges.length > 1 ? `Bridge ${activeBridge.id}: ` : "";
       bridgeCalibrationValue.textContent = `${prefix}${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
@@ -1747,10 +1834,10 @@ function syncBridgeCalibration() {
     const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
     if (level.multiNode) {
       bridgeCalibrationBadge.textContent = allCalibrated
-        ? "All Nodes Locked ✓"
+        ? "Sequence Locked ✓"
         : activeBridge.isAligned
-          ? `Lock Node ${activeBridge.id}!`
-          : `Calibrate Node ${activeBridge.id}`;
+          ? `Lock ${activeBridge.label}!`
+          : `Calibrate ${activeBridge.label}`;
       bridgeCalibrationBadge.classList.toggle(
         "is-calibrated",
         allCalibrated || activeBridge.isAligned
@@ -1772,18 +1859,21 @@ function syncBridgeCalibration() {
 
   if (level.multiNode) {
     const nodePills = [nodePill1, nodePill2, nodePill3];
+    const order = getCalibrationOrder(level);
     const allLocked = arena.bridges.every((b) => b.isLockedIn);
-    nodePills.forEach((pill, idx) => {
-      const node = arena.bridges[idx];
+    nodePills.forEach((pill, stepIdx) => {
+      const bridgeIdx = order[stepIdx];
+      const node = arena.bridges[bridgeIdx];
       if (!pill || !node) {
         return;
       }
+      const shortName = level.calibrationOrder ? node.label : `Node ${node.id}`;
       pill.classList.toggle("is-locked-done", node.isLockedIn);
-      pill.classList.toggle("is-active", !node.isLockedIn && idx === arena.activeBridgeIndex);
-      pill.classList.toggle("is-sealed", !node.isLockedIn && idx > arena.activeBridgeIndex);
+      pill.classList.toggle("is-active", !node.isLockedIn && stepIdx === arena.calibrationStep);
+      pill.classList.toggle("is-sealed", !node.isLockedIn && stepIdx > arena.calibrationStep);
       pill.textContent = node.isLockedIn
-        ? `Node ${node.id} ✓`
-        : `Node ${node.id} (${node.targetValue} mm)`;
+        ? `${shortName} ✓`
+        : `${shortName} (${node.targetValue} mm)`;
     });
     if (lockNodeBtn) {
       lockNodeBtn.disabled = allLocked;
@@ -1842,18 +1932,20 @@ function lockCurrentNode() {
   activeNode.isCalibrated = true;
   activeNode.displayValue = activeNode.dialValue;
 
-  if (arena.activeBridgeIndex < arena.bridges.length - 1) {
-    arena.activeBridgeIndex += 1;
+  const order = getCalibrationOrder(level);
+  if (arena.calibrationStep < order.length - 1) {
+    arena.calibrationStep += 1;
+    arena.activeBridgeIndex = order[arena.calibrationStep];
     const nextNode = arena.bridges[arena.activeBridgeIndex];
     nextNode.dialValue = activeNode.dialValue;
     nextNode.displayValue = activeNode.displayValue;
     micrometerState.value = nextNode.dialValue;
     micrometerState.displayValue = nextNode.displayValue;
     if (statusElement) {
-      statusElement.textContent = `Node ${activeNode.id} Locked — Calibrate Node ${nextNode.id}`;
+      statusElement.textContent = `${activeNode.label} Locked — Calibrate ${nextNode.label}`;
     }
   } else if (statusElement) {
-    statusElement.textContent = "All 3 Nodes Locked — Cross to Glyph!";
+    statusElement.textContent = "Sequence Complete — Cross to Glyph!";
   }
 
   renderMicrometerDial();
@@ -2616,8 +2708,9 @@ function initApp() {
       }
       if (event.key === "1" || event.key === "2" || event.key === "3" || event.key === "Tab") {
         event.preventDefault();
-        if (statusElement) {
-          statusElement.textContent = `Lock Node ${arena.activeBridgeIndex + 1} in order (1 → 2 → 3)!`;
+        const activeTarget = arena.bridges[arena.activeBridgeIndex];
+        if (statusElement && activeTarget) {
+          statusElement.textContent = `Follow sequence: Lock ${activeTarget.label} first!`;
         }
         return;
       }
