@@ -981,6 +981,91 @@ body {
   color: var(--text-muted);
 }
 
+/* Level 6 Ordered Multi-Node Control Row */
+.node-control-row {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(185, 124, 66, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.node-sequence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.node-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid var(--sand-bronze);
+  background-color: rgba(168, 109, 57, 0.14);
+  color: var(--text-muted);
+}
+
+.node-pill.is-active {
+  border-color: var(--relic-gold);
+  background-color: rgba(250, 204, 21, 0.18);
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.25);
+}
+
+.node-pill.is-locked-done {
+  border-color: var(--relic-cyan);
+  background-color: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+}
+
+.node-pill.is-sealed {
+  opacity: 0.6;
+}
+
+.node-arrow {
+  color: var(--sand-gold);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.lock-node-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sand-gold);
+  background: linear-gradient(180deg, rgba(168, 109, 57, 0.3) 0%, rgba(112, 68, 30, 0.36) 100%);
+  color: var(--sand-cream);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth), transform 0.15s var(--ease-smooth), background 0.15s var(--ease-smooth);
+}
+
+.lock-node-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--sand-light);
+}
+
+.lock-node-btn.is-ready {
+  background: linear-gradient(180deg, #56ccf2 0%, var(--relic-cyan-deep) 100%);
+  border-color: #93e2fd;
+  color: #06253b;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+}
+
+.lock-node-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .micrometer-controls {
   display: flex;
   flex-direction: column;

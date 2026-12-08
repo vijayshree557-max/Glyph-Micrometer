@@ -54,6 +54,11 @@ const selectBridge1Btn = document.getElementById("selectBridge1Btn");
 const selectBridge2Btn = document.getElementById("selectBridge2Btn");
 const selectBridge3Btn = document.getElementById("selectBridge3Btn");
 const keyHint3 = document.getElementById("keyHint3");
+const nodeControlRow = document.getElementById("nodeControlRow");
+const nodePill1 = document.getElementById("nodePill1");
+const nodePill2 = document.getElementById("nodePill2");
+const nodePill3 = document.getElementById("nodePill3");
+const lockNodeBtn = document.getElementById("lockNodeBtn");
 
 const attemptOverlay = document.getElementById("attemptOverlay");
 const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
@@ -86,7 +91,7 @@ const LEVEL_MAP = [
   { number: 3, name: "Multiple Bridges", desc: "Three stepped sanctum bridges" },
   { number: 4, name: "Desert Wind", desc: "Twin bridges in gentle wind" },
   { number: 5, name: "Timing Challenge", desc: "Calibrate a moving sandstone bridge" },
-  { number: 6, name: "Shifting Sands", desc: "Tight micrometer tolerances" },
+  { number: 6, name: "Multi-Node Control", desc: "Calibrate 3 ordered bridge nodes" },
   { number: 7, name: "Wind-Carved Arch", desc: "High-altitude bridge lock" },
   { number: 8, name: "Sunken Courtyard", desc: "Deep chasm calibration" },
   { number: 9, name: "Golden Meridian", desc: "Master vernier precision" },
@@ -317,6 +322,63 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 168, y: 294 }
+  },
+  6: {
+    number: 6,
+    name: "Multi-Node Control",
+    subtitle: "Level 6 · Multi-Node Control — Ordered Nodes",
+    arenaTitle: "LEVEL 6 · MULTI-NODE CONTROL",
+    arenaHint: "Objective: Lock Node 1 (25 mm) → Node 2 (75 mm) → Node 3 (45 mm) in order!",
+    objectiveHtml:
+      "Calibrate and lock <strong>Node 1 (25.00 mm) → Node 2 (75.00 mm) → Node 3 (45.00 mm)</strong> in order using <strong>Lock Node (Space)</strong>, then roll to the glyph!",
+    failTip:
+      "Align the active node to its target (25 → 75 → 45 mm) before pressing Lock Node (Space), and lock all 3 nodes before crossing.",
+    winMessage:
+      "Masterful calibration! You locked all three bridge nodes in order and reached the glyph!",
+    rewardScore: 600,
+    multiNode: true,
+    startPlatform: { x: 40, y: 310, width: 140, height: 190, label: "START" },
+    middlePlatforms: [],
+    destPlatform: { x: 600, y: 310, width: 160, height: 190, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "NODE 1",
+        x: 180,
+        width: 140,
+        height: 18,
+        minY: 235,
+        maxY: 335,
+        targetY: 310,
+        targetValue: 25,
+        tolerance: 1.75
+      },
+      {
+        id: 2,
+        label: "NODE 2",
+        x: 320,
+        width: 140,
+        height: 18,
+        minY: 285,
+        maxY: 385,
+        targetY: 310,
+        targetValue: 75,
+        tolerance: 1.75
+      },
+      {
+        id: 3,
+        label: "NODE 3",
+        x: 460,
+        width: 140,
+        height: 18,
+        minY: 255,
+        maxY: 355,
+        targetY: 310,
+        targetValue: 45,
+        tolerance: 1.75
+      }
+    ],
+    marbleStart: { x: 110, y: 294 }
   }
 };
 
@@ -661,7 +723,9 @@ function loadLevel(levelNumber) {
     motionTime: 0,
     oscOffset: 0,
     y: cfg.maxY,
-    isCalibrated: false
+    isCalibrated: false,
+    isLockedIn: false,
+    isAligned: false
   }));
   arena.activeBridgeIndex = 0;
   arena.autoSwitchedIndices = new Set();
@@ -689,7 +753,13 @@ function loadLevel(levelNumber) {
     levelObjectiveText.innerHTML = level.objectiveHtml;
   }
   if (bridgeSelectorRow) {
-    bridgeSelectorRow.classList.toggle("is-hidden", arena.bridges.length <= 1);
+    bridgeSelectorRow.classList.toggle(
+      "is-hidden",
+      arena.bridges.length <= 1 || Boolean(level.multiNode)
+    );
+  }
+  if (nodeControlRow) {
+    nodeControlRow.classList.toggle("is-hidden", !level.multiNode);
   }
   const bridgeButtons = [selectBridge1Btn, selectBridge2Btn, selectBridge3Btn];
   bridgeButtons.forEach((btn, idx) => {
@@ -995,14 +1065,27 @@ function drawCalibrationBridge(ctx, bridge, index) {
   }
 
   // Calibration status pill above bridge
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   const centerX = x + width / 2;
   const pillY = y - 24;
   const offsetPx = Math.round(targetY - y);
   const offsetSign = offsetPx > 0 ? "+" : "";
   const prefix = arena.bridges.length > 1 ? `${bridgeLabel} ` : "";
-  const pillText = isCalibrated
+  let pillText = isCalibrated
     ? `✓ ${prefix}${arena.bridges.length > 1 ? "CALIBRATED" : "BRIDGE CALIBRATED"}`
     : `${prefix}${isActive ? "ACTIVE · " : ""}${offsetSign}${offsetPx} px`;
+
+  if (level.multiNode) {
+    if (bridge.isLockedIn) {
+      pillText = `✓ ${bridgeLabel} LOCKED`;
+    } else if (isActive && bridge.isAligned) {
+      pillText = `✓ ${bridgeLabel} READY (SPACE)`;
+    } else if (isActive) {
+      pillText = `${bridgeLabel} ACTIVE · ${offsetSign}${offsetPx} px`;
+    } else {
+      pillText = `${bridgeLabel} SEALED`;
+    }
+  }
 
   ctx.font = "bold 10.5px system-ui, sans-serif";
   const textWidth = ctx.measureText(pillText).width;
@@ -1374,9 +1457,15 @@ function clearMovementKeys() {
  * Updates bridge heights and calibration indicators for all bridges in the active level.
  */
 function syncBridgeCalibration() {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+
   arena.bridges.forEach((bridge) => {
     bridge.y = computeBridgeY(bridge, bridge.displayValue);
-    if (bridge.moving && bridge.moving.enabled) {
+    if (level.multiNode) {
+      bridge.isAligned =
+        Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
+      bridge.isCalibrated = bridge.isLockedIn;
+    } else if (bridge.moving && bridge.moving.enabled) {
       bridge.isCalibrated =
         Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
     } else {
@@ -1391,13 +1480,30 @@ function syncBridgeCalibration() {
   }
 
   if (bridgeCalibrationValue) {
-    const prefix = arena.bridges.length > 1 ? `Bridge ${activeBridge.id}: ` : "";
-    bridgeCalibrationValue.textContent = `${prefix}${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
+    if (level.multiNode) {
+      const allLocked = arena.bridges.every((b) => b.isLockedIn);
+      bridgeCalibrationValue.textContent = allLocked
+        ? "All 3 Nodes Locked!"
+        : `Node ${activeBridge.id}: ${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
+    } else {
+      const prefix = arena.bridges.length > 1 ? `Bridge ${activeBridge.id}: ` : "";
+      bridgeCalibrationValue.textContent = `${prefix}${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
+    }
   }
 
   if (bridgeCalibrationBadge) {
     const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
-    if (arena.bridges.length > 1) {
+    if (level.multiNode) {
+      bridgeCalibrationBadge.textContent = allCalibrated
+        ? "All Nodes Locked ✓"
+        : activeBridge.isAligned
+          ? `Lock Node ${activeBridge.id}!`
+          : `Calibrate Node ${activeBridge.id}`;
+      bridgeCalibrationBadge.classList.toggle(
+        "is-calibrated",
+        allCalibrated || activeBridge.isAligned
+      );
+    } else if (arena.bridges.length > 1) {
       bridgeCalibrationBadge.textContent = allCalibrated
         ? `All ${arena.bridges.length} Calibrated ✓`
         : activeBridge.isCalibrated
@@ -1412,6 +1518,27 @@ function syncBridgeCalibration() {
     }
   }
 
+  if (level.multiNode) {
+    const nodePills = [nodePill1, nodePill2, nodePill3];
+    const allLocked = arena.bridges.every((b) => b.isLockedIn);
+    nodePills.forEach((pill, idx) => {
+      const node = arena.bridges[idx];
+      if (!pill || !node) {
+        return;
+      }
+      pill.classList.toggle("is-locked-done", node.isLockedIn);
+      pill.classList.toggle("is-active", !node.isLockedIn && idx === arena.activeBridgeIndex);
+      pill.classList.toggle("is-sealed", !node.isLockedIn && idx > arena.activeBridgeIndex);
+      pill.textContent = node.isLockedIn
+        ? `Node ${node.id} ✓`
+        : `Node ${node.id} (${node.targetValue} mm)`;
+    });
+    if (lockNodeBtn) {
+      lockNodeBtn.disabled = allLocked;
+      lockNodeBtn.classList.toggle("is-ready", !allLocked && activeBridge.isAligned);
+    }
+  }
+
   const bridgeButtons = [selectBridge1Btn, selectBridge2Btn, selectBridge3Btn];
   bridgeButtons.forEach((btn, idx) => {
     if (btn && arena.bridges[idx]) {
@@ -1419,6 +1546,65 @@ function syncBridgeCalibration() {
       btn.classList.toggle("is-calibrated", arena.bridges[idx].isCalibrated);
     }
   });
+}
+
+/**
+ * Locks the current calibration node in Level 6 in strict order (Node 1 -> 2 -> 3),
+ * or triggers a Calibration Failed outcome if locked while misaligned.
+ */
+function lockCurrentNode() {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (!level.multiNode || attemptState !== "playing") {
+    return;
+  }
+
+  const activeNode = arena.bridges[arena.activeBridgeIndex];
+  if (!activeNode || activeNode.isLockedIn) {
+    return;
+  }
+
+  const isAligned =
+    Math.abs(activeNode.dialValue - activeNode.targetValue) <= activeNode.tolerance;
+
+  if (!isAligned) {
+    attemptState = "failed";
+    arena.marble.vx = 0;
+    clearMovementKeys();
+    hudState.marbleStatus = "Calibration Failed";
+    if (hudMarbleStatus) {
+      hudMarbleStatus.textContent = "Calibration Failed";
+    }
+    if (statusElement) {
+      statusElement.textContent = `Calibration Failed (Node ${activeNode.id})`;
+    }
+    showAttemptOutcome(
+      "failed",
+      "Calibration Failed",
+      `Node ${activeNode.id} Misaligned!`,
+      `Locked at ${activeNode.dialValue.toFixed(2)} mm instead of ${activeNode.targetValue.toFixed(2)} mm. Align within ±${activeNode.tolerance.toFixed(2)} mm before locking.`
+    );
+    return;
+  }
+
+  activeNode.isLockedIn = true;
+  activeNode.isCalibrated = true;
+  activeNode.displayValue = activeNode.dialValue;
+
+  if (arena.activeBridgeIndex < arena.bridges.length - 1) {
+    arena.activeBridgeIndex += 1;
+    const nextNode = arena.bridges[arena.activeBridgeIndex];
+    nextNode.dialValue = activeNode.dialValue;
+    nextNode.displayValue = activeNode.displayValue;
+    micrometerState.value = nextNode.dialValue;
+    micrometerState.displayValue = nextNode.displayValue;
+    if (statusElement) {
+      statusElement.textContent = `Node ${activeNode.id} Locked — Calibrate Node ${nextNode.id}`;
+    }
+  } else if (statusElement) {
+    statusElement.textContent = "All 3 Nodes Locked — Cross to Glyph!";
+  }
+
+  renderMicrometerDial();
 }
 
 /**
@@ -1456,7 +1642,7 @@ function renderMicrometerDial() {
  */
 function updateMicrometerDial(dt) {
   const activeBridge = arena.bridges[arena.activeBridgeIndex];
-  if (!activeBridge) {
+  if (!activeBridge || activeBridge.isLockedIn) {
     return;
   }
 
@@ -1690,8 +1876,8 @@ function updateMarbleMovement(dt) {
   const deltaX = marble.x - prevX;
   marble.rotation += deltaX / marble.radius;
 
-  // In multi-bridge levels, smoothly switch dial focus when stepping onto an intermediate terrace
-  if (arena.bridges.length > 1 && marble.isGrounded) {
+  // In multi-bridge levels (except ordered multiNode puzzle), auto-switch when stepping onto a terrace
+  if (arena.bridges.length > 1 && !level.multiNode && marble.isGrounded) {
     arena.middlePlatforms.forEach((platform, idx) => {
       const nextBridgeIndex = idx + 1;
       if (
@@ -1889,10 +2075,11 @@ function stopGameLoop() {
  */
 function restartAttempt() {
   const wasWin = attemptState === "won";
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   clearMovementKeys();
   attemptState = "playing";
 
-  if (wasWin) {
+  if (wasWin || level.multiNode) {
     loadLevel(hudState.levelNumber);
   } else {
     arena.marble.x = arena.marble.startX;
@@ -2097,6 +2284,10 @@ function initApp() {
     selectBridge3Btn.addEventListener("click", () => setActiveBridge(2));
   }
 
+  if (lockNodeBtn) {
+    lockNodeBtn.addEventListener("click", lockCurrentNode);
+  }
+
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", openMainMenu);
   }
@@ -2128,7 +2319,25 @@ function initApp() {
       return;
     }
 
-    if (arena.bridges.length > 1 && attemptState === "playing") {
+    const activeLevel = LEVELS[hudState.levelNumber] || LEVELS[1];
+    if (activeLevel.multiNode && attemptState === "playing") {
+      if (event.key === " " || event.key === "Enter") {
+        if (!(target instanceof HTMLButtonElement) || target === lockNodeBtn) {
+          event.preventDefault();
+          lockCurrentNode();
+          return;
+        }
+      }
+      if (event.key === "1" || event.key === "2" || event.key === "3" || event.key === "Tab") {
+        event.preventDefault();
+        if (statusElement) {
+          statusElement.textContent = `Lock Node ${arena.activeBridgeIndex + 1} in order (1 → 2 → 3)!`;
+        }
+        return;
+      }
+    }
+
+    if (arena.bridges.length > 1 && !activeLevel.multiNode && attemptState === "playing") {
       if (event.key === "1") {
         setActiveBridge(0);
         return;
