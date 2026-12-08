@@ -84,7 +84,7 @@ const LEVEL_MAP = [
   { number: 1, name: "Basic Calibration", desc: "Calibrate one sandstone bridge" },
   { number: 2, name: "Two Bridge Challenge", desc: "Calibrate two separate bridges" },
   { number: 3, name: "Multiple Bridges", desc: "Three stepped sanctum bridges" },
-  { number: 4, name: "Sunlit Causeway", desc: "Elevated desert crossing" },
+  { number: 4, name: "Desert Wind", desc: "Twin bridges in gentle wind" },
   { number: 5, name: "Twin Obelisks", desc: "Dual counterweight spans" },
   { number: 6, name: "Shifting Sands", desc: "Tight micrometer tolerances" },
   { number: 7, name: "Wind-Carved Arch", desc: "High-altitude bridge lock" },
@@ -228,6 +228,57 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 70, y: 224 }
+  },
+  4: {
+    number: 4,
+    name: "Desert Wind",
+    subtitle: "Level 4 · Desert Wind — Headwind Crossing",
+    arenaTitle: "LEVEL 4 · DESERT WIND",
+    arenaHint: "Objective: Calibrate B1 (35.00 mm) & B2 (70.00 mm) · Counter westward wind!",
+    objectiveHtml:
+      "Calibrate <strong>Bridge 1 (35.00 mm)</strong> and <strong>Bridge 2 (70.00 mm)</strong>, then roll carefully against the <strong>gentle westward wind</strong> to the glyph.",
+    failTip:
+      "Calibrate B1 (35.00 mm) and B2 (70.00 mm) and hold Right (→ / D) steadily against the westward wind.",
+    winMessage:
+      "You countered the desert wind and crossed both sandstone bridges to the glyph!",
+    rewardScore: 400,
+    wind: {
+      enabled: true,
+      baseForce: -210,
+      gustAmplitude: 55,
+      gustSpeed: 1.5,
+      drag: 2.8
+    },
+    startPlatform: { x: 40, y: 290, width: 120, height: 210, label: "START" },
+    middlePlatforms: [{ x: 310, y: 290, width: 130, height: 210, label: "OASIS" }],
+    destPlatform: { x: 590, y: 290, width: 170, height: 210, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 160,
+        width: 150,
+        height: 18,
+        minY: 225,
+        maxY: 325,
+        targetY: 290,
+        targetValue: 35,
+        tolerance: 1.75
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 440,
+        width: 150,
+        height: 18,
+        minY: 260,
+        maxY: 360,
+        targetY: 290,
+        targetValue: 70,
+        tolerance: 1.75
+      }
+    ],
+    marbleStart: { x: 100, y: 274 }
   }
 };
 
@@ -247,6 +298,7 @@ const arena = {
   bridges: [],
   activeBridgeIndex: 0,
   autoSwitchedIndices: new Set(),
+  hasMovedThisAttempt: false,
   marble: {
     radius: 16,
     startX: 152,
@@ -285,6 +337,19 @@ const micrometerState = {
 
 let animationFrameId = null;
 let lastFrameTime = 0;
+
+// Gentle desert wind animation state (active on levels with wind enabled)
+const windState = {
+  time: 0,
+  currentForce: 0,
+  particles: Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 47) % ARENA_CONFIG.width,
+    y: 75 + ((i * 39) % 285),
+    length: 22 + (i % 4) * 10,
+    speed: 140 + (i % 5) * 28,
+    alpha: 0.22 + (i % 3) * 0.1
+  }))
+};
 
 /**
  * Computes vertical Y coordinate for a bridge from its dial value (0–100 mm).
@@ -559,6 +624,9 @@ function loadLevel(levelNumber) {
   }));
   arena.activeBridgeIndex = 0;
   arena.autoSwitchedIndices = new Set();
+  arena.hasMovedThisAttempt = false;
+  windState.time = 0;
+  windState.currentForce = level.wind && level.wind.enabled ? level.wind.baseForce : 0;
 
   arena.marble.startX = level.marbleStart.x;
   arena.marble.startY = level.marbleStart.y;
@@ -990,10 +1058,57 @@ function drawArenaHeader(ctx) {
 }
 
 /**
+ * Draws animated wind streaks and a wind indicator badge when desert wind is active.
+ */
+function drawDesertWind(ctx, width) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (!level.wind || !level.wind.enabled) {
+    return;
+  }
+
+  ctx.save();
+  ctx.lineCap = "round";
+  windState.particles.forEach((p) => {
+    ctx.strokeStyle = `rgba(255, 245, 220, ${p.alpha})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + p.length, p.y);
+    ctx.stroke();
+  });
+
+  // Top-right wind direction indicator pill
+  const label = "← DESERT WIND ACTIVE";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  const textW = ctx.measureText(label).width;
+  const pillW = textW + 20;
+  const pillX = width - 22 - pillW;
+  const pillY = 22;
+
+  ctx.fillStyle = "rgba(42, 26, 14, 0.84)";
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(pillX, pillY, pillW, 24, 999);
+  } else {
+    ctx.rect(pillX, pillY, pillW, 24);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fef08a";
+  ctx.fillText(label, pillX + pillW / 2, pillY + 15.5);
+  ctx.restore();
+}
+
+/**
  * Renders the complete sandstone game arena for the active level.
  */
 function renderArena(ctx, width, height) {
   drawDesertEnvironment(ctx, width, height);
+  drawDesertWind(ctx, width);
   drawArenaBrackets(ctx, width, height);
 
   arena.bridges.forEach((bridge) => drawCalibrationGuides(ctx, bridge));
@@ -1334,11 +1449,23 @@ function updateMarbleMovement(dt) {
 
   const marble = arena.marble;
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  const wind = level.wind && level.wind.enabled ? level.wind : null;
   const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
 
   if (direction !== 0) {
+    arena.hasMovedThisAttempt = true;
     marble.vx += direction * marble.acceleration * dt;
+    if (wind) {
+      marble.vx += windState.currentForce * dt;
+    }
     marble.vx = Math.max(-marble.maxSpeed, Math.min(marble.maxSpeed, marble.vx));
+  } else if (wind && arena.hasMovedThisAttempt) {
+    // Gentle wind pushes the marble sideways once underway, balanced by rolling drag
+    marble.vx += windState.currentForce * dt;
+    marble.vx -= marble.vx * wind.drag * dt;
+    if (Math.abs(marble.vx) < 1) {
+      marble.vx = 0;
+    }
   } else if (marble.vx !== 0) {
     const decel = marble.friction * dt;
     if (Math.abs(marble.vx) <= decel) {
@@ -1505,6 +1632,8 @@ function updateMarbleMovement(dt) {
     nextStatus = "Blocked by Bridge";
   } else if (!marble.isGrounded) {
     nextStatus = "Falling";
+  } else if (wind && direction === 0 && arena.hasMovedThisAttempt && marble.vx < -5) {
+    nextStatus = "Drifting (Wind)";
   } else if (marble.vx > 5) {
     nextStatus = "Rolling Right";
   } else if (marble.vx < -5) {
@@ -1517,6 +1646,28 @@ function updateMarbleMovement(dt) {
       hudMarbleStatus.textContent = nextStatus;
     }
   }
+}
+
+/**
+ * Advances gentle desert wind gusts and drifting sand particles.
+ */
+function updateDesertWind(dt) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (!level.wind || !level.wind.enabled) {
+    return;
+  }
+
+  windState.time += dt;
+  windState.currentForce =
+    level.wind.baseForce +
+    Math.sin(windState.time * level.wind.gustSpeed) * level.wind.gustAmplitude;
+
+  windState.particles.forEach((p) => {
+    p.x -= p.speed * dt;
+    if (p.x + p.length < 0) {
+      p.x = ARENA_CONFIG.width + 10;
+    }
+  });
 }
 
 /**
@@ -1535,6 +1686,7 @@ function gameLoop(timestamp) {
   lastFrameTime = timestamp;
 
   if (attemptState === "playing") {
+    updateDesertWind(dt);
     updateMarbleMovement(dt);
     updateMicrometerDial(dt);
   }
@@ -1588,6 +1740,7 @@ function restartAttempt() {
     arena.marble.isGrounded = true;
     arena.marble.rotation = 0;
     arena.autoSwitchedIndices = new Set();
+    arena.hasMovedThisAttempt = false;
     setActiveBridge(0);
     hudState.marbleStatus = "Stationary";
   }
