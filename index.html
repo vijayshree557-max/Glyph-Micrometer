@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 6 · Checkpoint 1</p>
+      <p class="menu-version">Phase 6 · Checkpoint 2</p>
     </div>
 
     <!-- Functional 10-Level Map panel inside the temple courtyard -->
@@ -137,7 +137,10 @@
       <div class="level-map-progress">
         <div class="level-map-progress-top">
           <span class="level-map-progress-label">Expedition Progress</span>
-          <strong id="levelMapProgressText" class="level-map-progress-value">1 / 10 Unlocked</strong>
+          <div class="level-map-progress-meta">
+            <strong id="levelMapProgressText" class="level-map-progress-value">0 Completed · 1 / 10 Unlocked</strong>
+            <button id="resetProgressBtn" class="reset-progress-btn" type="button">Reset Progress</button>
+          </div>
         </div>
         <div class="level-map-progress-track" aria-hidden="true">
           <div id="levelMapProgressFill" class="level-map-progress-fill"></div>

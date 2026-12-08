@@ -333,8 +333,34 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 0.8rem;
+}
+
+.level-map-progress-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reset-progress-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(217, 155, 82, 0.45);
+  background-color: rgba(168, 109, 57, 0.16);
+  color: var(--sand-light);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease-smooth), border-color 0.15s var(--ease-smooth);
+}
+
+.reset-progress-btn:hover {
+  background-color: rgba(168, 109, 57, 0.34);
+  border-color: var(--sand-gold);
 }
 
 .level-map-progress-label {
@@ -509,6 +535,12 @@ body {
   background-color: rgba(56, 189, 248, 0.2);
   color: #7dd3fc;
   border: 1px solid rgba(56, 189, 248, 0.48);
+}
+
+.level-badge-done {
+  background-color: rgba(250, 204, 21, 0.18);
+  color: #fde68a;
+  border: 1px solid rgba(250, 204, 21, 0.52);
 }
 
 .level-badge-locked {

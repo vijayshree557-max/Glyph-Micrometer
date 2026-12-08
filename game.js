@@ -16,6 +16,7 @@ const levelSelectFeedback = document.getElementById("levelSelectFeedback");
 const levelMapGrid = document.getElementById("levelMapGrid");
 const levelMapProgressText = document.getElementById("levelMapProgressText");
 const levelMapProgressFill = document.getElementById("levelMapProgressFill");
+const resetProgressBtn = document.getElementById("resetProgressBtn");
 
 // Grab HUD elements and Reset button from index.html
 const gameHud = document.getElementById("gameHud");
@@ -61,7 +62,9 @@ const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 
+const PROGRESS_STORAGE_KEY = "glyphMicrometerProgress";
 let highestUnlockedLevel = 1;
+const completedLevels = new Set();
 
 // Logical canvas dimensions
 const ARENA_CONFIG = {
@@ -226,6 +229,81 @@ function computeBridgeY(bridge, dialVal) {
 }
 
 /**
+ * Loads saved unlock and completion progress safely from localStorage.
+ */
+function loadProgress() {
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) {
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.highestUnlockedLevel === "number") {
+      highestUnlockedLevel = Math.max(
+        1,
+        Math.min(LEVEL_MAP.length, Math.floor(parsed.highestUnlockedLevel))
+      );
+    }
+    if (Array.isArray(parsed.completedLevels)) {
+      completedLevels.clear();
+      parsed.completedLevels.forEach((lvl) => {
+        const num = Number(lvl);
+        if (num >= 1 && num <= LEVEL_MAP.length) {
+          completedLevels.add(num);
+        }
+      });
+    }
+  } catch {
+    // Ignore storage errors if unavailable
+  }
+}
+
+/**
+ * Saves unlock and completion progress safely to localStorage.
+ */
+function saveProgress() {
+  try {
+    window.localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        highestUnlockedLevel,
+        completedLevels: Array.from(completedLevels).sort((a, b) => a - b)
+      })
+    );
+  } catch {
+    // Ignore storage errors if unavailable
+  }
+}
+
+/**
+ * Marks a level completed and unlocks the next sequential level if still locked.
+ */
+function unlockNextLevel(completedLevelNumber) {
+  completedLevels.add(completedLevelNumber);
+  const nextLevelNumber = Math.min(LEVEL_MAP.length, completedLevelNumber + 1);
+  if (nextLevelNumber > highestUnlockedLevel) {
+    highestUnlockedLevel = nextLevelNumber;
+  }
+  saveProgress();
+  syncLevelSelectUI();
+}
+
+/**
+ * Resets progression back to Level 1 unlocked and Levels 2–10 locked.
+ */
+function resetProgress() {
+  completedLevels.clear();
+  highestUnlockedLevel = 1;
+  hudState.score = 0;
+  saveProgress();
+  loadLevel(1);
+  syncLevelSelectUI();
+  if (levelSelectFeedback) {
+    levelSelectFeedback.textContent = "Progress reset! Complete Level 1 to unlock Level 2.";
+  }
+}
+
+/**
  * Returns true if the given level number has been unlocked by progression.
  */
 function isLevelUnlocked(levelNumber) {
@@ -236,7 +314,7 @@ const LOCK_ICON_SVG =
   '<svg class="level-lock-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
 
 /**
- * Renders all 10 level cards into the Level Map grid and syncs progress.
+ * Renders all 10 level cards into the Level Map grid and syncs unlock/completed status.
  */
 function renderLevelMap() {
   if (!levelMapGrid) {
@@ -247,7 +325,7 @@ function renderLevelMap() {
   const unlockedCount = Math.min(highestUnlockedLevel, LEVEL_MAP.length);
 
   if (levelMapProgressText) {
-    levelMapProgressText.textContent = `${unlockedCount} / ${LEVEL_MAP.length} Unlocked`;
+    levelMapProgressText.textContent = `${completedLevels.size} Completed · ${unlockedCount} / ${LEVEL_MAP.length} Unlocked`;
   }
   if (levelMapProgressFill) {
     levelMapProgressFill.style.width = `${(unlockedCount / LEVEL_MAP.length) * 100}%`;
@@ -255,6 +333,7 @@ function renderLevelMap() {
 
   LEVEL_MAP.forEach((entry) => {
     const unlocked = isLevelUnlocked(entry.number);
+    const completed = completedLevels.has(entry.number);
     const playable = Boolean(LEVELS[entry.number]);
     const isSelected = entry.number === hudState.levelNumber;
 
@@ -266,16 +345,22 @@ function renderLevelMap() {
     card.dataset.levelName = entry.name;
     card.classList.toggle("is-locked", !unlocked);
     card.classList.toggle("is-selected", isSelected && unlocked);
+    card.classList.toggle("is-completed", completed);
     card.setAttribute("aria-disabled", String(!unlocked));
 
     const code = String(entry.number).padStart(2, "0");
-    const statusLabel = unlocked
-      ? isSelected
-        ? "Selected"
-        : playable
-          ? "Unlocked"
-          : "Preview"
-      : "Locked";
+    let badgeClass = "level-badge-locked";
+    let statusLabel = "Locked";
+
+    if (unlocked) {
+      if (completed) {
+        badgeClass = "level-badge-done";
+        statusLabel = isSelected ? "Selected · ✓" : "Completed ✓";
+      } else {
+        badgeClass = "level-badge-open";
+        statusLabel = isSelected ? "Selected" : playable ? "Unlocked" : "Preview";
+      }
+    }
 
     card.innerHTML = `
       <span class="level-card-left">
@@ -285,7 +370,7 @@ function renderLevelMap() {
           <span class="level-desc">${entry.desc}</span>
         </span>
       </span>
-      <span class="level-badge ${unlocked ? "level-badge-open" : "level-badge-locked"}">
+      <span class="level-badge ${badgeClass}">
         ${unlocked ? "" : LOCK_ICON_SVG}
         <span>${statusLabel}</span>
       </span>
@@ -1215,12 +1300,9 @@ function updateMarbleMovement(dt) {
     hudState.score += level.rewardScore;
     hudState.marbleStatus = "Reached Glyph!";
 
-    // Unlock the next level upon completing the current level
+    // Record completion and unlock the next sequential level
     const nextNumber = level.number + 1;
-    if (nextNumber > highestUnlockedLevel) {
-      highestUnlockedLevel = nextNumber;
-      syncLevelSelectUI();
-    }
+    unlockNextLevel(level.number);
 
     updateHud();
     if (statusElement) {
@@ -1470,7 +1552,19 @@ function initApp() {
   }
 
   if (playSelectedLevelBtn) {
-    playSelectedLevelBtn.addEventListener("click", openGameScreen);
+    playSelectedLevelBtn.addEventListener("click", () => {
+      if (!isLevelUnlocked(hudState.levelNumber) || !LEVELS[hudState.levelNumber]) {
+        if (levelSelectFeedback) {
+          levelSelectFeedback.textContent = "Select an unlocked playable level to enter.";
+        }
+        return;
+      }
+      openGameScreen();
+    });
+  }
+
+  if (resetProgressBtn) {
+    resetProgressBtn.addEventListener("click", resetProgress);
   }
 
   if (closeLevelSelectBtn) {
@@ -1613,7 +1707,8 @@ function initApp() {
   window.addEventListener("blur", clearMovementKeys);
   window.addEventListener("resize", initCanvasScene);
 
-  // Sync initial lock state, load Level 1 defaults, and render the canvas arena
+  // Load saved progress, sync lock/map state, load Level 1 defaults, and render canvas
+  loadProgress();
   syncLevelSelectUI();
   loadLevel(1);
   initCanvasScene();
