@@ -92,7 +92,7 @@ const LEVEL_MAP = [
   { number: 4, name: "Desert Wind", desc: "Twin bridges in gentle wind" },
   { number: 5, name: "Timing Challenge", desc: "Calibrate a moving sandstone bridge" },
   { number: 6, name: "Multi-Node Control", desc: "Calibrate 3 ordered bridge nodes" },
-  { number: 7, name: "Wind-Carved Arch", desc: "High-altitude bridge lock" },
+  { number: 7, name: "Tide Current", desc: "Three bridges over shifting tide" },
   { number: 8, name: "Sunken Courtyard", desc: "Deep chasm calibration" },
   { number: 9, name: "Golden Meridian", desc: "Master vernier precision" },
   { number: 10, name: "Crown of the Micrometer", desc: "Final ancient trial" }
@@ -379,6 +379,71 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 110, y: 294 }
+  },
+  7: {
+    number: 7,
+    name: "Tide Current",
+    subtitle: "Level 7 · Tide Current — Oasis Canal",
+    arenaTitle: "LEVEL 7 · TIDE CURRENT",
+    arenaHint: "Objective: Calibrate B1 (25 mm), B2 (70 mm) & B3 (45 mm) · Watch tide direction!",
+    objectiveHtml:
+      "Calibrate <strong>B1 (25.00 mm)</strong>, <strong>B2 (70.00 mm)</strong>, and <strong>B3 (45.00 mm)</strong>, then guide the marble carefully through the <strong>alternating tide current</strong>!",
+    failTip:
+      "Calibrate all three bridges (25, 70, 45 mm) and counter sudden Eastward or Westward tide surges before crossing.",
+    winMessage:
+      "You mastered the shifting oasis tide and crossed all three bridges to the glyph!",
+    rewardScore: 700,
+    tide: {
+      enabled: true,
+      maxForce: 195,
+      cycleSpeed: 0.84,
+      drag: 2.8
+    },
+    startPlatform: { x: 24, y: 295, width: 92, height: 205, label: "START" },
+    middlePlatforms: [
+      { x: 224, y: 295, width: 96, height: 205, label: "PIER 1" },
+      { x: 428, y: 295, width: 96, height: 205, label: "PIER 2" }
+    ],
+    destPlatform: { x: 632, y: 295, width: 144, height: 205, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 116,
+        width: 108,
+        height: 18,
+        minY: 220,
+        maxY: 320,
+        targetY: 295,
+        targetValue: 25,
+        tolerance: 1.75
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 320,
+        width: 108,
+        height: 18,
+        minY: 265,
+        maxY: 365,
+        targetY: 295,
+        targetValue: 70,
+        tolerance: 1.75
+      },
+      {
+        id: 3,
+        label: "B3",
+        x: 524,
+        width: 108,
+        height: 18,
+        minY: 240,
+        maxY: 340,
+        targetY: 295,
+        targetValue: 45,
+        tolerance: 1.75
+      }
+    ],
+    marbleStart: { x: 70, y: 279 }
   }
 };
 
@@ -447,6 +512,19 @@ const windState = {
     y: 75 + ((i * 39) % 285),
     length: 22 + (i % 4) * 10,
     speed: 140 + (i % 5) * 28,
+    alpha: 0.22 + (i % 3) * 0.1
+  }))
+};
+
+// Oasis tide current animation state (active on levels with tide enabled)
+const tideState = {
+  time: 0,
+  currentForce: 0,
+  particles: Array.from({ length: 16 }, (_, i) => ({
+    x: (i * 53) % ARENA_CONFIG.width,
+    y: 95 + ((i * 41) % 275),
+    length: 18 + (i % 3) * 10,
+    speedFactor: 0.8 + (i % 4) * 0.2,
     alpha: 0.22 + (i % 3) * 0.1
   }))
 };
@@ -732,6 +810,9 @@ function loadLevel(levelNumber) {
   arena.hasMovedThisAttempt = false;
   windState.time = 0;
   windState.currentForce = level.wind && level.wind.enabled ? level.wind.baseForce : 0;
+  tideState.time = 0;
+  tideState.currentForce =
+    level.tide && level.tide.enabled ? Math.sin(0.6) * level.tide.maxForce : 0;
 
   arena.marble.startX = level.marbleStart.x;
   arena.marble.startY = level.marbleStart.y;
@@ -1323,11 +1404,104 @@ function drawTimingIndicator(ctx, width) {
 }
 
 /**
+ * Draws the oasis canal water, flowing current arrows, and tide direction badge.
+ */
+function drawTideCurrent(ctx, width, height) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (!level.tide || !level.tide.enabled) {
+    return;
+  }
+
+  ctx.save();
+
+  // Oasis water filling the canyon floor (y = 392..height)
+  const waterGrad = ctx.createLinearGradient(0, 392, 0, height);
+  waterGrad.addColorStop(0, "#0e7490");
+  waterGrad.addColorStop(0.55, "#155e75");
+  waterGrad.addColorStop(1, "#083344");
+  ctx.fillStyle = waterGrad;
+  ctx.fillRect(0, 392, width, height - 392);
+
+  // Shimmering animated water surface wave line
+  ctx.strokeStyle = "rgba(165, 243, 252, 0.72)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 0; x <= width; x += 20) {
+    const waveY = 394 + Math.sin(x * 0.04 + tideState.time * 2.4) * 2.5;
+    if (x === 0) {
+      ctx.moveTo(x, waveY);
+    } else {
+      ctx.lineTo(x, waveY);
+    }
+  }
+  ctx.stroke();
+
+  // Flowing directional chevrons in the canal water
+  const isSlack = Math.abs(tideState.currentForce) <= 18;
+  const dirSign = tideState.currentForce >= 0 ? 1 : -1;
+  if (!isSlack) {
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+    ctx.lineWidth = 2;
+    const shift = ((tideState.time * 70 * dirSign) % 80 + 80) % 80;
+    for (let x = -40 + shift; x < width + 40; x += 80) {
+      const cy = 442;
+      ctx.beginPath();
+      ctx.moveTo(x - 6 * dirSign, cy - 7);
+      ctx.lineTo(x + 4 * dirSign, cy);
+      ctx.lineTo(x - 6 * dirSign, cy + 7);
+      ctx.stroke();
+    }
+  }
+
+  // Gentle mist streaks in the air matching live current direction
+  ctx.lineCap = "round";
+  tideState.particles.forEach((p) => {
+    ctx.strokeStyle = `rgba(186, 230, 253, ${p.alpha})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + p.length, p.y);
+    ctx.stroke();
+  });
+
+  // Top-right current direction pill
+  const label = isSlack
+    ? "≈ TIDE CURRENT: SLACK TURN"
+    : dirSign > 0
+      ? "TIDE CURRENT: → EASTWARD"
+      : "TIDE CURRENT: ← WESTWARD";
+
+  ctx.font = "bold 11px system-ui, sans-serif";
+  const textW = ctx.measureText(label).width;
+  const pillW = textW + 20;
+  const pillX = width - 22 - pillW;
+  const pillY = 22;
+
+  ctx.fillStyle = "rgba(8, 47, 73, 0.88)";
+  ctx.strokeStyle = isSlack ? "#facc15" : "#38bdf8";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(pillX, pillY, pillW, 24, 999);
+  } else {
+    ctx.rect(pillX, pillY, pillW, 24);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = isSlack ? "#fef08a" : "#bae6fd";
+  ctx.fillText(label, pillX + pillW / 2, pillY + 15.5);
+  ctx.restore();
+}
+
+/**
  * Renders the complete sandstone game arena for the active level.
  */
 function renderArena(ctx, width, height) {
   drawDesertEnvironment(ctx, width, height);
   drawDesertWind(ctx, width);
+  drawTideCurrent(ctx, width, height);
   drawArenaBrackets(ctx, width, height);
 
   arena.bridges.forEach((bridge) => drawCalibrationGuides(ctx, bridge));
@@ -1778,19 +1952,26 @@ function updateMarbleMovement(dt) {
   const marble = arena.marble;
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   const wind = level.wind && level.wind.enabled ? level.wind : null;
+  const tide = level.tide && level.tide.enabled ? level.tide : null;
+  const activeCurrent = wind || tide;
+  const currentForce = wind
+    ? windState.currentForce
+    : tide
+      ? tideState.currentForce
+      : 0;
   const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
 
   if (direction !== 0) {
     arena.hasMovedThisAttempt = true;
     marble.vx += direction * marble.acceleration * dt;
-    if (wind) {
-      marble.vx += windState.currentForce * dt;
+    if (activeCurrent) {
+      marble.vx += currentForce * dt;
     }
     marble.vx = Math.max(-marble.maxSpeed, Math.min(marble.maxSpeed, marble.vx));
-  } else if (wind && arena.hasMovedThisAttempt) {
-    // Gentle wind pushes the marble sideways once underway, balanced by rolling drag
-    marble.vx += windState.currentForce * dt;
-    marble.vx -= marble.vx * wind.drag * dt;
+  } else if (activeCurrent && arena.hasMovedThisAttempt) {
+    // Gentle ambient wind or tide current pushes the marble sideways once underway
+    marble.vx += currentForce * dt;
+    marble.vx -= marble.vx * activeCurrent.drag * dt;
     if (Math.abs(marble.vx) < 1) {
       marble.vx = 0;
     }
@@ -1967,6 +2148,8 @@ function updateMarbleMovement(dt) {
     nextStatus = "Falling";
   } else if (wind && direction === 0 && arena.hasMovedThisAttempt && marble.vx < -5) {
     nextStatus = "Drifting (Wind)";
+  } else if (tide && direction === 0 && arena.hasMovedThisAttempt && Math.abs(marble.vx) > 5) {
+    nextStatus = marble.vx > 0 ? "Tide Drift (→)" : "Tide Drift (←)";
   } else if (marble.vx > 5) {
     nextStatus = "Rolling Right";
   } else if (marble.vx < -5) {
@@ -2004,6 +2187,30 @@ function updateDesertWind(dt) {
 }
 
 /**
+ * Advances gentle alternating oasis tide current and mist particles.
+ */
+function updateTideCurrent(dt) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (!level.tide || !level.tide.enabled) {
+    return;
+  }
+
+  tideState.time += dt;
+  tideState.currentForce =
+    Math.sin(0.6 + tideState.time * level.tide.cycleSpeed) * level.tide.maxForce;
+
+  const flowVelocity = tideState.currentForce * 0.72;
+  tideState.particles.forEach((p) => {
+    p.x += flowVelocity * p.speedFactor * dt;
+    if (p.x > ARENA_CONFIG.width + 10) {
+      p.x = -p.length - 10;
+    } else if (p.x + p.length < -10) {
+      p.x = ARENA_CONFIG.width + 10;
+    }
+  });
+}
+
+/**
  * Updates slow vertical oscillation for any moving bridges in the active level.
  */
 function updateMovingBridges(dt) {
@@ -2034,6 +2241,7 @@ function gameLoop(timestamp) {
 
   if (attemptState === "playing") {
     updateDesertWind(dt);
+    updateTideCurrent(dt);
     updateMovingBridges(dt);
     updateMarbleMovement(dt);
     updateMicrometerDial(dt);
