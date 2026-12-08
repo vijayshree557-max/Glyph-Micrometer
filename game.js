@@ -22,6 +22,8 @@ const hudScore = document.getElementById("hudScore");
 const hudMarbleStatus = document.getElementById("hudMarbleStatus");
 const hudMicrometer = document.getElementById("hudMicrometer");
 const resetGameBtn = document.getElementById("resetGameBtn");
+const gameLevelSubtitle = document.getElementById("gameLevelSubtitle");
+const levelObjectiveText = document.getElementById("levelObjectiveText");
 
 // Grab the <canvas> element, keycap hints, and dial elements from index.html
 const canvas = document.getElementById("gameCanvas");
@@ -41,6 +43,9 @@ const dialMeasurementValue = document.getElementById("dialMeasurementValue");
 const micrometerScaleFill = document.getElementById("micrometerScaleFill");
 const bridgeCalibrationValue = document.getElementById("bridgeCalibrationValue");
 const bridgeCalibrationBadge = document.getElementById("bridgeCalibrationBadge");
+const bridgeSelectorRow = document.getElementById("bridgeSelectorRow");
+const selectBridge1Btn = document.getElementById("selectBridge1Btn");
+const selectBridge2Btn = document.getElementById("selectBridge2Btn");
 
 const attemptOverlay = document.getElementById("attemptOverlay");
 const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
@@ -48,47 +53,109 @@ const attemptBadge = document.getElementById("attemptBadge");
 const attemptTitle = document.getElementById("attemptTitle");
 const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
-const levelObjectiveText = document.getElementById("levelObjectiveText");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
 
-const LEVEL_1_CONFIG = {
-  number: 1,
-  name: "Basic Calibration",
-  targetCalibration: 65,
-  tolerance: 2.0,
-  objective:
-    "Calibrate the sandstone bridge to 65.00 mm (↑/↓ or W/S), then roll the marble across to the destination glyph (←/→ or A/D)."
+// Logical canvas dimensions
+const ARENA_CONFIG = {
+  width: 800,
+  height: 500
+};
+
+// Level configurations (Level 1 preserved identically; Level 2 adds two separate bridges)
+const LEVELS = {
+  1: {
+    number: 1,
+    name: "Basic Calibration",
+    subtitle: "Level 1 · Basic Calibration — Sunlit Span",
+    arenaTitle: "LEVEL 1 · BASIC CALIBRATION",
+    arenaHint: "Objective: Calibrate bridge (65.00 mm) → Roll across to GLYPH",
+    objectiveHtml:
+      "Calibrate the sandstone bridge to <strong>65.00 mm</strong> (↑/↓ or W/S), then roll the marble across to the destination glyph (←/→ or A/D).",
+    failTip: "Calibrate the sandstone bridge to 65.00 mm and stay on the platforms before crossing.",
+    winMessage:
+      "You calibrated the sandstone bridge and guided the marble safely to the glyph! (+100 Score)",
+    rewardScore: 100,
+    startPlatform: { x: 64, y: 310, width: 176, height: 190, label: "START" },
+    middlePlatforms: [],
+    destPlatform: { x: 544, y: 310, width: 192, height: 190, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "BRIDGE",
+        x: 240,
+        width: 304,
+        height: 18,
+        minY: 268,
+        maxY: 388,
+        targetY: 310,
+        targetValue: 65,
+        tolerance: 2.0
+      }
+    ],
+    marbleStart: { x: 152, y: 294 }
+  },
+  2: {
+    number: 2,
+    name: "Two Bridge Challenge",
+    subtitle: "Level 2 · Two Bridge Challenge — Twin Spans",
+    arenaTitle: "LEVEL 2 · TWO BRIDGE CHALLENGE",
+    arenaHint: "Objective: Calibrate B1 (40.00 mm) & B2 (75.00 mm) → Roll to GLYPH",
+    objectiveHtml:
+      "Calibrate <strong>Bridge 1 (40.00 mm)</strong> and <strong>Bridge 2 (75.00 mm)</strong> (switch with <strong>1 / 2</strong> or <strong>Tab</strong>), then cross both spans to the glyph.",
+    failTip:
+      "Calibrate Bridge 1 to 40.00 mm and Bridge 2 to 75.00 mm before crossing each canyon span.",
+    winMessage:
+      "You calibrated both sandstone bridges and guided the marble across the twin spans! (+200 Score)",
+    rewardScore: 200,
+    startPlatform: { x: 40, y: 310, width: 120, height: 190, label: "START" },
+    middlePlatforms: [{ x: 310, y: 310, width: 130, height: 190, label: "MID" }],
+    destPlatform: { x: 590, y: 310, width: 170, height: 190, label: "GLYPH" },
+    bridges: [
+      {
+        id: 1,
+        label: "B1",
+        x: 160,
+        width: 150,
+        height: 18,
+        minY: 250,
+        maxY: 350,
+        targetY: 310,
+        targetValue: 40,
+        tolerance: 2.0
+      },
+      {
+        id: 2,
+        label: "B2",
+        x: 440,
+        width: 150,
+        height: 18,
+        minY: 270,
+        maxY: 430,
+        targetY: 310,
+        targetValue: 75,
+        tolerance: 2.0
+      }
+    ],
+    marbleStart: { x: 100, y: 294 }
+  }
 };
 
 const hudState = {
-  levelNumber: LEVEL_1_CONFIG.number,
-  levelName: LEVEL_1_CONFIG.name,
+  levelNumber: 1,
+  levelName: LEVELS[1].name,
   score: 0,
   marbleStatus: "Stationary",
   micrometerReading: "0.00 mm"
 };
 let resetPulseTimeoutId = null;
 
-// Logical canvas dimensions and Phase 3 arena layout
-const ARENA_CONFIG = {
-  width: 800,
-  height: 500
-};
-
 const arena = {
-  startPlatform: { x: 64, y: 310, width: 176, height: 190 },
-  destPlatform: { x: 544, y: 310, width: 192, height: 190 },
-  bridge: {
-    x: 240,
-    width: 304,
-    height: 18,
-    y: 388,
-    minY: 268,
-    maxY: 388,
-    targetY: 310,
-    targetValue: LEVEL_1_CONFIG.targetCalibration,
-    tolerance: LEVEL_1_CONFIG.tolerance,
-    isCalibrated: false
-  },
+  startPlatform: { ...LEVELS[1].startPlatform },
+  middlePlatforms: [],
+  destPlatform: { ...LEVELS[1].destPlatform },
+  bridges: [],
+  activeBridgeIndex: 0,
+  autoSwitchedToBridge2: false,
   marble: {
     radius: 16,
     startX: 152,
@@ -129,6 +196,86 @@ let animationFrameId = null;
 let lastFrameTime = 0;
 
 /**
+ * Computes vertical Y coordinate for a bridge from its dial value (0–100 mm).
+ */
+function computeBridgeY(bridge, dialVal) {
+  const ratio = dialVal / micrometerState.max;
+  return bridge.maxY - ratio * (bridge.maxY - bridge.minY);
+}
+
+/**
+ * Loads a level configuration into the arena and resets bridge/marble positions.
+ */
+function loadLevel(levelNumber) {
+  const level = LEVELS[levelNumber] || LEVELS[1];
+
+  hudState.levelNumber = level.number;
+  hudState.levelName = level.name;
+  hudState.marbleStatus = "Stationary";
+
+  arena.startPlatform = { ...level.startPlatform };
+  arena.middlePlatforms = level.middlePlatforms.map((platform) => ({ ...platform }));
+  arena.destPlatform = { ...level.destPlatform };
+  arena.bridges = level.bridges.map((cfg) => ({
+    ...cfg,
+    dialValue: 0,
+    displayValue: 0,
+    y: cfg.maxY,
+    isCalibrated: false
+  }));
+  arena.activeBridgeIndex = 0;
+  arena.autoSwitchedToBridge2 = false;
+
+  arena.marble.startX = level.marbleStart.x;
+  arena.marble.startY = level.marbleStart.y;
+  arena.marble.x = level.marbleStart.x;
+  arena.marble.y = level.marbleStart.y;
+  arena.marble.vx = 0;
+  arena.marble.vy = 0;
+  arena.marble.isGrounded = true;
+  arena.marble.rotation = 0;
+
+  micrometerState.value = 0;
+  micrometerState.displayValue = 0;
+  micrometerState.dialAngle = 0;
+
+  if (gameLevelSubtitle) {
+    gameLevelSubtitle.textContent = level.subtitle;
+  }
+  if (levelObjectiveText) {
+    levelObjectiveText.innerHTML = level.objectiveHtml;
+  }
+  if (bridgeSelectorRow) {
+    bridgeSelectorRow.classList.toggle("is-hidden", arena.bridges.length <= 1);
+  }
+
+  // Sync selection highlight in Level Selection menu
+  levelItems.forEach((item) => {
+    const itemLevel = Number(item.dataset.level);
+    item.classList.toggle("is-selected", itemLevel === level.number);
+  });
+  if (levelSelectFeedback) {
+    levelSelectFeedback.textContent = `Selected: Level ${level.number} · ${level.name}`;
+  }
+
+  renderMicrometerDial();
+  updateHud();
+}
+
+/**
+ * Switches which bridge is currently controlled by the micrometer dial (Level 2).
+ */
+function setActiveBridge(index) {
+  if (index < 0 || index >= arena.bridges.length) {
+    return;
+  }
+  arena.activeBridgeIndex = index;
+  const activeBridge = arena.bridges[index];
+  micrometerState.value = activeBridge.dialValue;
+  syncBridgeCalibration();
+}
+
+/**
  * Configures the HTML5 canvas backing resolution for crisp rendering while
  * preserving the logical 800x500 coordinate system.
  */
@@ -159,7 +306,6 @@ function setupCanvas(targetCanvas) {
  * Draws the sandstone desert sky, distant mesas, rolling dunes, and canyon floor.
  */
 function drawDesertEnvironment(ctx, width, height) {
-  // Warm desert sky gradient
   const skyGradient = ctx.createLinearGradient(0, 0, 0, height * 0.74);
   skyGradient.addColorStop(0, "#cde4eb");
   skyGradient.addColorStop(0.55, "#f4dec1");
@@ -167,7 +313,6 @@ function drawDesertEnvironment(ctx, width, height) {
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, width, height);
 
-  // Soft desert sun glow
   const sunGradient = ctx.createRadialGradient(640, 92, 10, 640, 92, 68);
   sunGradient.addColorStop(0, "rgba(255, 250, 224, 0.96)");
   sunGradient.addColorStop(0.5, "rgba(254, 232, 166, 0.45)");
@@ -177,7 +322,6 @@ function drawDesertEnvironment(ctx, width, height) {
   ctx.arc(640, 92, 68, 0, Math.PI * 2);
   ctx.fill();
 
-  // Distant sandstone mesa silhouette
   ctx.fillStyle = "#d9ad77";
   ctx.beginPath();
   ctx.moveTo(0, 318);
@@ -193,7 +337,6 @@ function drawDesertEnvironment(ctx, width, height) {
   ctx.closePath();
   ctx.fill();
 
-  // Midground rolling sand dune
   ctx.fillStyle = "#c9965f";
   ctx.beginPath();
   ctx.moveTo(0, 355);
@@ -204,14 +347,12 @@ function drawDesertEnvironment(ctx, width, height) {
   ctx.closePath();
   ctx.fill();
 
-  // Recessed canyon chasm floor between platforms
   const floorGradient = ctx.createLinearGradient(0, 392, 0, height);
   floorGradient.addColorStop(0, "#a86f3b");
   floorGradient.addColorStop(1, "#6f411b");
   ctx.fillStyle = floorGradient;
   ctx.fillRect(0, 392, width, height - 392);
 
-  // Subtle canyon horizon rim
   ctx.fillStyle = "rgba(84, 46, 18, 0.28)";
   ctx.fillRect(0, 392, width, 4);
 }
@@ -226,19 +367,15 @@ function drawArenaBrackets(ctx, width, height) {
   ctx.lineWidth = 2;
 
   ctx.beginPath();
-  // Top-left
   ctx.moveTo(pad, pad + len);
   ctx.lineTo(pad, pad);
   ctx.lineTo(pad + len, pad);
-  // Top-right
   ctx.moveTo(width - pad - len, pad);
   ctx.lineTo(width - pad, pad);
   ctx.lineTo(width - pad, pad + len);
-  // Bottom-left
   ctx.moveTo(pad, height - pad - len);
   ctx.lineTo(pad, height - pad);
   ctx.lineTo(pad + len, height - pad);
-  // Bottom-right
   ctx.moveTo(width - pad - len, height - pad);
   ctx.lineTo(width - pad, height - pad);
   ctx.lineTo(width - pad, height - pad - len);
@@ -246,28 +383,24 @@ function drawArenaBrackets(ctx, width, height) {
 }
 
 /**
- * Draws a carved sandstone platform block (starting or destination).
+ * Draws a carved sandstone platform block (starting, middle, or destination).
  */
 function drawSandstonePlatform(ctx, platform, options = {}) {
-  const { x, y, width, height } = platform;
-  const { isDestination = false, label = "" } = options;
+  const { x, y, width, height, label: platformLabel } = platform;
+  const { isDestination = false, label = platformLabel || "" } = options;
 
-  // Main sandstone monument body
   const bodyGradient = ctx.createLinearGradient(x, y, x, y + height);
   bodyGradient.addColorStop(0, "#cf9354");
   bodyGradient.addColorStop(1, "#9a602d");
   ctx.fillStyle = bodyGradient;
   ctx.fillRect(x, y, width, height);
 
-  // Sunlit top ledge cap
   ctx.fillStyle = "#f0d3a5";
   ctx.fillRect(x, y, width, 12);
 
-  // Shaded inner side edge for depth
   ctx.fillStyle = "rgba(74, 40, 14, 0.25)";
   ctx.fillRect(x + width - 10, y + 12, 10, height - 12);
 
-  // Carved masonry block lines
   ctx.strokeStyle = "#7c4b22";
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, width, height);
@@ -285,7 +418,6 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
   ctx.lineTo(x + width * 0.72, y + 96);
   ctx.stroke();
 
-  // Destination glyph pad and subtle beacon ring
   if (isDestination) {
     const padX = x + width / 2;
     const padY = y + 3;
@@ -298,7 +430,6 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
     ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
     ctx.fill();
 
-    // Vertical destination glyph beacon above the pad
     const beaconGrad = ctx.createLinearGradient(padX, y - 44, padX, y);
     beaconGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
     beaconGrad.addColorStop(1, "rgba(56, 189, 248, 0.35)");
@@ -306,7 +437,6 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
     ctx.fillRect(padX - 18, y - 44, 36, 44);
   }
 
-  // Subtle carved platform label
   if (label) {
     ctx.textAlign = "center";
     ctx.fillStyle = "#4b2c13";
@@ -316,7 +446,7 @@ function drawSandstonePlatform(ctx, platform, options = {}) {
 }
 
 /**
- * Draws vertical stone guide tracks and target level markers for bridge calibration.
+ * Draws vertical stone guide tracks and target level markers for a bridge span.
  */
 function drawCalibrationGuides(ctx, bridge) {
   const leftX = bridge.x;
@@ -324,12 +454,10 @@ function drawCalibrationGuides(ctx, bridge) {
   const topY = bridge.minY;
   const bottomY = bridge.maxY + bridge.height;
 
-  // Recessed stone guide tracks along both canyon edges
   ctx.fillStyle = "rgba(62, 34, 14, 0.45)";
   ctx.fillRect(leftX - 5, topY, 5, bottomY - topY);
   ctx.fillRect(rightX, topY, 5, bottomY - topY);
 
-  // Faint dashed alignment line at target platform height
   ctx.save();
   ctx.setLineDash([6, 6]);
   ctx.strokeStyle = bridge.isCalibrated
@@ -342,34 +470,32 @@ function drawCalibrationGuides(ctx, bridge) {
   ctx.stroke();
   ctx.restore();
 
-  // Target alignment triangles on left and right cliff faces
   ctx.fillStyle = bridge.isCalibrated ? "#38bdf8" : "#edd0a3";
   ctx.beginPath();
-  ctx.moveTo(leftX - 12, bridge.targetY - 5);
-  ctx.lineTo(leftX - 3, bridge.targetY);
-  ctx.lineTo(leftX - 12, bridge.targetY + 5);
+  ctx.moveTo(leftX - 10, bridge.targetY - 4.5);
+  ctx.lineTo(leftX - 2, bridge.targetY);
+  ctx.lineTo(leftX - 10, bridge.targetY + 4.5);
   ctx.closePath();
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(rightX + 12, bridge.targetY - 5);
-  ctx.lineTo(rightX + 3, bridge.targetY);
-  ctx.lineTo(rightX + 12, bridge.targetY + 5);
+  ctx.moveTo(rightX + 10, bridge.targetY - 4.5);
+  ctx.lineTo(rightX + 2, bridge.targetY);
+  ctx.lineTo(rightX + 10, bridge.targetY + 4.5);
   ctx.closePath();
   ctx.fill();
 }
 
 /**
- * Draws the dial-adjusted sandstone bridge and its calibration indicator.
+ * Draws a dial-adjusted sandstone bridge and its calibration indicator.
  */
-function drawCalibrationBridge(ctx, bridge) {
-  const { x, y, width, height, isCalibrated, targetY } = bridge;
+function drawCalibrationBridge(ctx, bridge, index) {
+  const { x, y, width, height, isCalibrated, targetY, label: bridgeLabel } = bridge;
+  const isActive = arena.bridges.length > 1 && index === arena.activeBridgeIndex;
 
-  // Bridge underside shadow
   ctx.fillStyle = "rgba(52, 28, 10, 0.38)";
   ctx.fillRect(x + 4, y + height, width - 8, 6);
 
-  // Calibrated aura around the bridge when aligned
   if (isCalibrated) {
     ctx.save();
     ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
@@ -378,31 +504,34 @@ function drawCalibrationBridge(ctx, bridge) {
     ctx.lineWidth = 3;
     ctx.strokeRect(x - 1, y - 1, width + 2, height + 2);
     ctx.restore();
+  } else if (isActive) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.8)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 1, y - 1, width + 2, height + 2);
+    ctx.restore();
   }
 
-  // Main sandstone bridge slab
   ctx.fillStyle = isCalibrated ? "#c98f53" : "#b97c42";
   ctx.fillRect(x, y, width, height);
 
-  // Sunlit top cap (lights up cyan-tinted when calibrated)
   ctx.fillStyle = isCalibrated ? "#bae6fd" : "#e7c38d";
   ctx.fillRect(x, y, width, 5);
 
-  // Outline and carved stone segments
   ctx.strokeStyle = isCalibrated ? "#0ea5e9" : "#7c4b22";
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, width, height);
 
-  const segmentWidth = width / 4;
+  const segments = arena.bridges.length > 1 ? 3 : 4;
+  const segmentWidth = width / segments;
   ctx.beginPath();
-  for (let i = 1; i < 4; i++) {
+  for (let i = 1; i < segments; i++) {
     const seamX = x + segmentWidth * i;
     ctx.moveTo(seamX, y + 5);
     ctx.lineTo(seamX, y + height);
   }
   ctx.stroke();
 
-  // Glowing end-locks when bridge snaps into calibration tolerance
   if (isCalibrated) {
     ctx.fillStyle = "#38bdf8";
     ctx.beginPath();
@@ -411,34 +540,35 @@ function drawCalibrationBridge(ctx, bridge) {
     ctx.fill();
   }
 
-  // Small calibration status pill floating neatly above the bridge center
+  // Calibration status pill above bridge
   const centerX = x + width / 2;
   const pillY = y - 24;
   const offsetPx = Math.round(targetY - y);
   const offsetSign = offsetPx > 0 ? "+" : "";
-  const label = isCalibrated
-    ? "✓ BRIDGE CALIBRATED"
-    : `BRIDGE OFFSET: ${offsetSign}${offsetPx} px`;
+  const prefix = arena.bridges.length > 1 ? `${bridgeLabel} ` : "";
+  const pillText = isCalibrated
+    ? `✓ ${prefix}${arena.bridges.length > 1 ? "CALIBRATED" : "BRIDGE CALIBRATED"}`
+    : `${prefix}${isActive ? "ACTIVE · " : ""}${offsetSign}${offsetPx} px`;
 
-  ctx.font = "bold 11px system-ui, sans-serif";
-  const textWidth = ctx.measureText(label).width;
-  const pillWidth = textWidth + 18;
+  ctx.font = "bold 10.5px system-ui, sans-serif";
+  const textWidth = ctx.measureText(pillText).width;
+  const pillWidth = textWidth + 16;
 
-  ctx.fillStyle = isCalibrated ? "rgba(8, 47, 73, 0.9)" : "rgba(32, 20, 11, 0.85)";
-  ctx.strokeStyle = isCalibrated ? "#38bdf8" : "#d99b52";
+  ctx.fillStyle = isCalibrated ? "rgba(8, 47, 73, 0.9)" : "rgba(32, 20, 11, 0.86)";
+  ctx.strokeStyle = isCalibrated ? "#38bdf8" : isActive ? "#facc15" : "#d99b52";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(centerX - pillWidth / 2, pillY, pillWidth, 20, 999);
+    ctx.roundRect(centerX - pillWidth / 2, pillY, pillWidth, 19, 999);
   } else {
-    ctx.rect(centerX - pillWidth / 2, pillY, pillWidth, 20);
+    ctx.rect(centerX - pillWidth / 2, pillY, pillWidth, 19);
   }
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = "center";
-  ctx.fillStyle = isCalibrated ? "#bae6fd" : "#f3d5a5";
-  ctx.fillText(label, centerX, pillY + 13.5);
+  ctx.fillStyle = isCalibrated ? "#bae6fd" : isActive ? "#fef08a" : "#f3d5a5";
+  ctx.fillText(pillText, centerX, pillY + 13);
 }
 
 /**
@@ -447,13 +577,11 @@ function drawCalibrationBridge(ctx, bridge) {
 function drawMarble(ctx, marble) {
   const { x, y, radius, rotation } = marble;
 
-  // Contact shadow below the marble
   ctx.fillStyle = "rgba(62, 35, 14, 0.38)";
   ctx.beginPath();
   ctx.ellipse(x, y + radius - 1, radius * 0.9, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Polished marble body with 3D radial shading
   const marbleGradient = ctx.createRadialGradient(
     x - radius * 0.35,
     y - radius * 0.35,
@@ -474,7 +602,6 @@ function drawMarble(ctx, marble) {
   ctx.fill();
   ctx.clip();
 
-  // Subtle rotating inner glyph ring to show smooth rolling motion
   ctx.translate(x, y);
   ctx.rotate(rotation);
   ctx.strokeStyle = "rgba(224, 242, 254, 0.48)";
@@ -490,14 +617,12 @@ function drawMarble(ctx, marble) {
   ctx.stroke();
   ctx.restore();
 
-  // Outer marble outline
   ctx.strokeStyle = "#082f49";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Fixed specular highlight (light reflection stays oriented toward the sun)
   ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
   ctx.beginPath();
   ctx.arc(x - radius * 0.35, y - radius * 0.35, radius * 0.2, 0, Math.PI * 2);
@@ -505,46 +630,36 @@ function drawMarble(ctx, marble) {
 }
 
 /**
- * Draws a minimal title label in the upper-left corner of the arena.
+ * Draws the current level title and objective inside the upper-left corner of the arena.
  */
 function drawArenaHeader(ctx) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   ctx.textAlign = "left";
   ctx.fillStyle = "#3f2712";
   ctx.font = "bold 16px system-ui, sans-serif";
-  ctx.fillText(`LEVEL ${LEVEL_1_CONFIG.number} · ${LEVEL_1_CONFIG.name.toUpperCase()}`, 26, 36);
+  ctx.fillText(level.arenaTitle, 26, 36);
 
   ctx.fillStyle = "#6b4423";
   ctx.font = "12px system-ui, sans-serif";
-  ctx.fillText("Objective: Calibrate bridge (65.00 mm) → Roll across to GLYPH", 26, 54);
+  ctx.fillText(level.arenaHint, 26, 54);
 }
 
 /**
- * Renders the complete sandstone game arena with platforms, bridge, and marble.
+ * Renders the complete sandstone game arena for the active level.
  */
 function renderArena(ctx, width, height) {
-  // 1. Clear sandstone desert environment
   drawDesertEnvironment(ctx, width, height);
-
-  // 2. Subtle arena frame brackets
   drawArenaBrackets(ctx, width, height);
 
-  // 3. Calibration guide tracks & target line across the canyon gap
-  drawCalibrationGuides(ctx, arena.bridge);
+  arena.bridges.forEach((bridge) => drawCalibrationGuides(ctx, bridge));
 
-  // 4. Starting platform and destination platform
-  drawSandstonePlatform(ctx, arena.startPlatform, { label: "START" });
-  drawSandstonePlatform(ctx, arena.destPlatform, {
-    isDestination: true,
-    label: "GLYPH"
-  });
+  drawSandstonePlatform(ctx, arena.startPlatform);
+  arena.middlePlatforms.forEach((platform) => drawSandstonePlatform(ctx, platform));
+  drawSandstonePlatform(ctx, arena.destPlatform, { isDestination: true });
 
-  // 5. Dial-controlled sandstone bridge
-  drawCalibrationBridge(ctx, arena.bridge);
+  arena.bridges.forEach((bridge, index) => drawCalibrationBridge(ctx, bridge, index));
 
-  // 6. Marble in its current position
   drawMarble(ctx, arena.marble);
-
-  // 7. Minimal arena header
   drawArenaHeader(ctx);
 }
 
@@ -570,21 +685,12 @@ function handleLevelSelect(button) {
 
   if (button.classList.contains("is-locked")) {
     if (levelSelectFeedback) {
-      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is locked for now. Enter Level 1 to preview the sandstone scene.`;
+      levelSelectFeedback.textContent = `Level ${levelNumber} (${levelName}) is locked for now. Select Level 1 or Level 2 to play.`;
     }
     return;
   }
 
-  hudState.levelNumber = levelNumber;
-  hudState.levelName = levelName;
-  levelItems.forEach((item) => {
-    item.classList.toggle("is-selected", item === button);
-  });
-
-  if (levelSelectFeedback) {
-    levelSelectFeedback.textContent = `Selected: Level ${levelNumber} · ${levelName}`;
-  }
-  updateHud();
+  loadLevel(levelNumber);
 }
 
 /**
@@ -660,21 +766,49 @@ function clearMovementKeys() {
 }
 
 /**
- * Updates the bridge height and calibration state from the micrometer dial.
+ * Updates bridge heights and calibration indicators for all bridges in the active level.
  */
 function syncBridgeCalibration() {
-  const bridge = arena.bridge;
-  const ratio = micrometerState.displayValue / micrometerState.max;
-  bridge.y = bridge.maxY - ratio * (bridge.maxY - bridge.minY);
-  bridge.isCalibrated =
-    Math.abs(micrometerState.value - bridge.targetValue) <= bridge.tolerance;
+  arena.bridges.forEach((bridge) => {
+    bridge.y = computeBridgeY(bridge, bridge.displayValue);
+    bridge.isCalibrated =
+      Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
+  });
+
+  const activeBridge = arena.bridges[arena.activeBridgeIndex];
+  if (!activeBridge) {
+    return;
+  }
 
   if (bridgeCalibrationValue) {
-    bridgeCalibrationValue.textContent = `${micrometerState.value.toFixed(2)} / ${bridge.targetValue.toFixed(2)} mm`;
+    const prefix = arena.bridges.length > 1 ? `Bridge ${activeBridge.id}: ` : "";
+    bridgeCalibrationValue.textContent = `${prefix}${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
   }
+
   if (bridgeCalibrationBadge) {
-    bridgeCalibrationBadge.textContent = bridge.isCalibrated ? "Calibrated ✓" : "Adjust Dial";
-    bridgeCalibrationBadge.classList.toggle("is-calibrated", bridge.isCalibrated);
+    const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
+    if (arena.bridges.length > 1) {
+      bridgeCalibrationBadge.textContent = allCalibrated
+        ? "Both Calibrated ✓"
+        : activeBridge.isCalibrated
+          ? `Bridge ${activeBridge.id} Calibrated ✓`
+          : `Adjust Bridge ${activeBridge.id}`;
+      bridgeCalibrationBadge.classList.toggle("is-calibrated", activeBridge.isCalibrated);
+    } else {
+      bridgeCalibrationBadge.textContent = activeBridge.isCalibrated
+        ? "Calibrated ✓"
+        : "Adjust Dial";
+      bridgeCalibrationBadge.classList.toggle("is-calibrated", activeBridge.isCalibrated);
+    }
+  }
+
+  if (selectBridge1Btn && arena.bridges[0]) {
+    selectBridge1Btn.classList.toggle("is-active", arena.activeBridgeIndex === 0);
+    selectBridge1Btn.classList.toggle("is-calibrated", arena.bridges[0].isCalibrated);
+  }
+  if (selectBridge2Btn && arena.bridges[1]) {
+    selectBridge2Btn.classList.toggle("is-active", arena.activeBridgeIndex === 1);
+    selectBridge2Btn.classList.toggle("is-calibrated", arena.bridges[1].isCalibrated);
   }
 }
 
@@ -688,9 +822,9 @@ function renderMicrometerDial() {
     if (hudMicrometer) {
       hudMicrometer.textContent = formatted;
     }
-    if (dialMeasurementValue) {
-      dialMeasurementValue.textContent = formatted;
-    }
+  }
+  if (dialMeasurementValue && dialMeasurementValue.textContent !== formatted) {
+    dialMeasurementValue.textContent = formatted;
   }
 
   micrometerState.dialAngle = (micrometerState.displayValue / micrometerState.max) * 360;
@@ -709,25 +843,40 @@ function renderMicrometerDial() {
 }
 
 /**
- * Smoothly updates the micrometer dial value and eases the rotary animation.
+ * Smoothly updates the active bridge's dial value and eases dial & bridge animations.
  */
 function updateMicrometerDial(dt) {
-  const dialDirection = (keysPressed.dialUp ? 1 : 0) - (keysPressed.dialDown ? 1 : 0);
+  const activeBridge = arena.bridges[arena.activeBridgeIndex];
+  if (!activeBridge) {
+    return;
+  }
 
+  const dialDirection = (keysPressed.dialUp ? 1 : 0) - (keysPressed.dialDown ? 1 : 0);
   if (dialDirection !== 0) {
-    micrometerState.value += dialDirection * micrometerState.adjustSpeed * dt;
-    micrometerState.value = Math.max(
+    activeBridge.dialValue += dialDirection * micrometerState.adjustSpeed * dt;
+    activeBridge.dialValue = Math.max(
       micrometerState.min,
-      Math.min(micrometerState.max, micrometerState.value)
+      Math.min(micrometerState.max, activeBridge.dialValue)
     );
   }
 
-  const diff = micrometerState.value - micrometerState.displayValue;
-  if (Math.abs(diff) > 0.001) {
-    micrometerState.displayValue += diff * Math.min(1, dt * 16);
+  micrometerState.value = activeBridge.dialValue;
+
+  const dialDiff = micrometerState.value - micrometerState.displayValue;
+  if (Math.abs(dialDiff) > 0.001) {
+    micrometerState.displayValue += dialDiff * Math.min(1, dt * 16);
   } else {
     micrometerState.displayValue = micrometerState.value;
   }
+
+  arena.bridges.forEach((bridge) => {
+    const bDiff = bridge.dialValue - bridge.displayValue;
+    if (Math.abs(bDiff) > 0.001) {
+      bridge.displayValue += bDiff * Math.min(1, dt * 16);
+    } else {
+      bridge.displayValue = bridge.dialValue;
+    }
+  });
 
   renderMicrometerDial();
 }
@@ -750,7 +899,14 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText) {
     attemptMessage.textContent = messageText;
   }
   if (attemptRestartBtn) {
-    attemptRestartBtn.textContent = outcome === "won" ? "Play Level 1 Again" : "Retry Level 1";
+    attemptRestartBtn.textContent =
+      outcome === "won"
+        ? `Play Level ${hudState.levelNumber} Again`
+        : `Retry Level ${hudState.levelNumber}`;
+  }
+  if (nextLevelBtn) {
+    const showNext = outcome === "won" && Boolean(LEVELS[hudState.levelNumber + 1]);
+    nextLevelBtn.classList.toggle("is-hidden", !showNext);
   }
   if (attemptOverlay) {
     attemptOverlay.classList.remove("is-hidden");
@@ -770,20 +926,21 @@ function hideAttemptOutcome() {
  * Determines the supporting floor Y under the marble's horizontal center, or null if unsupported.
  */
 function getSupportSurfaceY(marble) {
-  const { startPlatform, bridge, destPlatform } = arena;
   const x = marble.x;
+  const solidPlatforms = [
+    arena.startPlatform,
+    ...arena.middlePlatforms,
+    arena.destPlatform
+  ];
 
-  if (x >= startPlatform.x && x <= startPlatform.x + startPlatform.width) {
-    return startPlatform.y;
+  for (const platform of solidPlatforms) {
+    if (x >= platform.x && x <= platform.x + platform.width) {
+      return platform.y;
+    }
   }
 
-  if (x >= destPlatform.x && x <= destPlatform.x + destPlatform.width) {
-    return destPlatform.y;
-  }
-
-  if (x > bridge.x && x < bridge.x + bridge.width) {
-    // Only a calibrated bridge safely supports the marble across the canyon gap
-    if (bridge.isCalibrated) {
+  for (const bridge of arena.bridges) {
+    if (x > bridge.x && x < bridge.x + bridge.width && bridge.isCalibrated) {
       return bridge.y;
     }
   }
@@ -800,7 +957,7 @@ function updateMarbleMovement(dt) {
   }
 
   const marble = arena.marble;
-  const { startPlatform, bridge, destPlatform } = arena;
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
   const direction = (keysPressed.right ? 1 : 0) - (keysPressed.left ? 1 : 0);
 
   if (direction !== 0) {
@@ -819,44 +976,44 @@ function updateMarbleMovement(dt) {
   let nextX = marble.x + marble.vx * dt;
   let blockedByEdge = false;
 
-  // Collision against raised uncalibrated bridge left edge while on the starting platform
-  if (
-    !bridge.isCalibrated &&
-    bridge.y < startPlatform.y &&
-    marble.y + marble.radius > bridge.y + 2 &&
-    marble.y - marble.radius < bridge.y + bridge.height &&
-    marble.x <= bridge.x &&
-    nextX + marble.radius > bridge.x
-  ) {
-    nextX = bridge.x - marble.radius;
-    marble.vx = 0;
-    blockedByEdge = true;
-  }
+  // Collision against raised uncalibrated bridge edges
+  for (const bridge of arena.bridges) {
+    const bridgeLeft = bridge.x;
+    const bridgeRight = bridge.x + bridge.width;
+    const overlapsBridgeVertically =
+      marble.y + marble.radius > bridge.y + 2 &&
+      marble.y - marble.radius < bridge.y + bridge.height;
 
-  // Collision against raised uncalibrated bridge right edge while on the destination platform
-  if (
-    !bridge.isCalibrated &&
-    bridge.y < destPlatform.y &&
-    marble.y + marble.radius > bridge.y + 2 &&
-    marble.y - marble.radius < bridge.y + bridge.height &&
-    marble.x >= bridge.x + bridge.width &&
-    nextX - marble.radius < bridge.x + bridge.width
-  ) {
-    nextX = bridge.x + bridge.width + marble.radius;
-    marble.vx = 0;
-    blockedByEdge = true;
-  }
-
-  // Prevent tunneling horizontally into platform side walls once falling inside the canyon
-  if (marble.y + marble.radius > startPlatform.y + 4) {
-    const startRightEdge = startPlatform.x + startPlatform.width;
-    if (marble.x >= startRightEdge && nextX - marble.radius < startRightEdge) {
-      nextX = startRightEdge + marble.radius;
-      marble.vx = 0;
+    if (!bridge.isCalibrated && bridge.y < bridge.targetY && overlapsBridgeVertically) {
+      if (marble.x <= bridgeLeft && nextX + marble.radius > bridgeLeft) {
+        nextX = bridgeLeft - marble.radius;
+        marble.vx = 0;
+        blockedByEdge = true;
+      } else if (marble.x >= bridgeRight && nextX - marble.radius < bridgeRight) {
+        nextX = bridgeRight + marble.radius;
+        marble.vx = 0;
+        blockedByEdge = true;
+      }
     }
-    if (marble.x <= destPlatform.x && nextX + marble.radius > destPlatform.x) {
-      nextX = destPlatform.x - marble.radius;
-      marble.vx = 0;
+  }
+
+  // Prevent tunneling horizontally into solid platform walls while falling inside canyon gaps
+  const solidPlatforms = [
+    arena.startPlatform,
+    ...arena.middlePlatforms,
+    arena.destPlatform
+  ];
+  for (const platform of solidPlatforms) {
+    if (marble.y + marble.radius > platform.y + 4) {
+      const leftEdge = platform.x;
+      const rightEdge = platform.x + platform.width;
+      if (marble.x <= leftEdge && nextX + marble.radius > leftEdge) {
+        nextX = leftEdge - marble.radius;
+        marble.vx = 0;
+      } else if (marble.x >= rightEdge && nextX - marble.radius < rightEdge) {
+        nextX = rightEdge + marble.radius;
+        marble.vx = 0;
+      }
     }
   }
 
@@ -879,7 +1036,20 @@ function updateMarbleMovement(dt) {
   const deltaX = marble.x - prevX;
   marble.rotation += deltaX / marble.radius;
 
-  // 1. Check if marble fell off the bridge or platform into the canyon
+  // In Level 2, smoothly switch dial focus to Bridge 2 once the marble reaches the middle platform
+  if (
+    arena.bridges.length > 1 &&
+    !arena.autoSwitchedToBridge2 &&
+    marble.isGrounded &&
+    arena.middlePlatforms[0] &&
+    marble.x >= arena.middlePlatforms[0].x + marble.radius &&
+    !arena.bridges[1].isCalibrated
+  ) {
+    arena.autoSwitchedToBridge2 = true;
+    setActiveBridge(1);
+  }
+
+  // 1. Check if marble fell off a bridge or platform into the canyon
   if (!marble.isGrounded && marble.y - marble.radius > 410) {
     attemptState = "failed";
     marble.vx = 0;
@@ -896,34 +1066,35 @@ function updateMarbleMovement(dt) {
       "failed",
       "Attempt Failed",
       "The Marble Fell!",
-      "Calibrate the sandstone bridge to 65.00 mm and stay on the platforms before crossing."
+      level.failTip
     );
     return;
   }
 
   // 2. Check if marble safely reached the destination glyph on the destination platform
-  const glyphCenterX = destPlatform.x + destPlatform.width / 2;
+  const dest = arena.destPlatform;
+  const glyphCenterX = dest.x + dest.width / 2;
   if (
     marble.isGrounded &&
-    marble.x >= destPlatform.x &&
-    marble.x <= destPlatform.x + destPlatform.width &&
+    marble.x >= dest.x &&
+    marble.x <= dest.x + dest.width &&
     Math.abs(marble.x - glyphCenterX) <= 26
   ) {
     attemptState = "won";
     marble.vx = 0;
     marble.vy = 0;
     clearMovementKeys();
-    hudState.score += 100;
+    hudState.score += level.rewardScore;
     hudState.marbleStatus = "Reached Glyph!";
     updateHud();
     if (statusElement) {
-      statusElement.textContent = "Destination Reached!";
+      statusElement.textContent = `Level ${level.number} Complete!`;
     }
     showAttemptOutcome(
       "won",
-      "Level 1 Complete",
+      `Level ${level.number} Complete`,
       "Destination Reached!",
-      "You calibrated the sandstone bridge and guided the marble safely to the glyph! (+100 Score)"
+      level.winMessage
     );
     return;
   }
@@ -999,51 +1170,42 @@ function stopGameLoop() {
 }
 
 /**
- * Restarts the current attempt. After winning, resets the dial for a fresh calibration;
- * after failing, preserves the dial position so the player can adjust from their last setting.
+ * Restarts the current attempt. After winning, resets bridges/dial for a fresh run;
+ * after failing, preserves bridge calibration settings so the player can refine them.
  */
 function restartAttempt() {
   const wasWin = attemptState === "won";
   clearMovementKeys();
   attemptState = "playing";
-  arena.marble.x = arena.marble.startX;
-  arena.marble.y = arena.marble.startY;
-  arena.marble.vx = 0;
-  arena.marble.vy = 0;
-  arena.marble.isGrounded = true;
-  arena.marble.rotation = 0;
+
   if (wasWin) {
-    micrometerState.value = 0;
-    micrometerState.displayValue = 0;
-    micrometerState.dialAngle = 0;
-    renderMicrometerDial();
+    loadLevel(hudState.levelNumber);
+  } else {
+    arena.marble.x = arena.marble.startX;
+    arena.marble.y = arena.marble.startY;
+    arena.marble.vx = 0;
+    arena.marble.vy = 0;
+    arena.marble.isGrounded = true;
+    arena.marble.rotation = 0;
+    arena.autoSwitchedToBridge2 = false;
+    setActiveBridge(0);
+    hudState.marbleStatus = "Stationary";
   }
-  hudState.marbleStatus = "Stationary";
+
   hideAttemptOutcome();
   updateHud();
   initCanvasScene();
 }
 
 /**
- * Resets the marble, dial, score, and HUD values, and re-renders the sandstone arena.
+ * Resets the current level's marble, bridges, dial, score, and HUD values.
  */
 function resetGame() {
   clearMovementKeys();
   attemptState = "playing";
-  arena.marble.x = arena.marble.startX;
-  arena.marble.y = arena.marble.startY;
-  arena.marble.vx = 0;
-  arena.marble.vy = 0;
-  arena.marble.isGrounded = true;
-  arena.marble.rotation = 0;
-  micrometerState.value = 0;
-  micrometerState.displayValue = 0;
-  micrometerState.dialAngle = 0;
   hudState.score = 0;
-  hudState.marbleStatus = "Stationary";
+  loadLevel(hudState.levelNumber);
   hideAttemptOutcome();
-  renderMicrometerDial();
-  updateHud();
   initCanvasScene();
 
   if (statusElement) {
@@ -1062,7 +1224,7 @@ function resetGame() {
 }
 
 /**
- * Switches from the Main Menu to the Game Screen and draws the canvas arena.
+ * Switches from the Main Menu to the Game Screen and initializes the selected level.
  */
 function openGameScreen() {
   if (mainMenuScreen) {
@@ -1072,8 +1234,26 @@ function openGameScreen() {
     gameScreen.classList.remove("is-hidden");
   }
   showMenuPanel(mainMenuCard);
-  restartAttempt();
+  attemptState = "playing";
+  loadLevel(hudState.levelNumber);
+  hideAttemptOutcome();
+  initCanvasScene();
   startGameLoop();
+}
+
+/**
+ * Advances to the next unlocked level when available.
+ */
+function goToNextLevel() {
+  const nextNumber = hudState.levelNumber + 1;
+  if (!LEVELS[nextNumber]) {
+    return;
+  }
+  clearMovementKeys();
+  attemptState = "playing";
+  loadLevel(nextNumber);
+  hideAttemptOutcome();
+  initCanvasScene();
 }
 
 /**
@@ -1159,6 +1339,18 @@ function initApp() {
     attemptRestartBtn.addEventListener("click", restartAttempt);
   }
 
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", goToNextLevel);
+  }
+
+  if (selectBridge1Btn) {
+    selectBridge1Btn.addEventListener("click", () => setActiveBridge(0));
+  }
+
+  if (selectBridge2Btn) {
+    selectBridge2Btn.addEventListener("click", () => setActiveBridge(1));
+  }
+
   if (backToMenuBtn) {
     backToMenuBtn.addEventListener("click", openMainMenu);
   }
@@ -1177,11 +1369,6 @@ function initApp() {
       return;
     }
 
-    if (attemptState !== "playing" && (event.key === "r" || event.key === "R")) {
-      restartAttempt();
-      return;
-    }
-
     const target = event.target;
     const isTypingTarget =
       target instanceof HTMLElement &&
@@ -1191,6 +1378,27 @@ function initApp() {
         target.isContentEditable);
     if (isTypingTarget) {
       return;
+    }
+
+    if (attemptState !== "playing" && (event.key === "r" || event.key === "R")) {
+      restartAttempt();
+      return;
+    }
+
+    if (arena.bridges.length > 1 && attemptState === "playing") {
+      if (event.key === "1") {
+        setActiveBridge(0);
+        return;
+      }
+      if (event.key === "2") {
+        setActiveBridge(1);
+        return;
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        setActiveBridge(arena.activeBridgeIndex === 0 ? 1 : 0);
+        return;
+      }
     }
 
     const scrollKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
@@ -1257,13 +1465,10 @@ function initApp() {
   });
 
   window.addEventListener("blur", clearMovementKeys);
-
-  // Keep canvas crisp if device pixel ratio or viewport changes
   window.addEventListener("resize", initCanvasScene);
 
-  // Sync HUD defaults, micrometer dial, and render the initial canvas arena
-  renderMicrometerDial();
-  updateHud();
+  // Load Level 1 defaults and render the initial canvas arena
+  loadLevel(1);
   initCanvasScene();
 }
 
