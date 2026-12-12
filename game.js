@@ -62,15 +62,19 @@ const lockNodeBtn = document.getElementById("lockNodeBtn");
 
 const attemptOverlay = document.getElementById("attemptOverlay");
 const attemptCard = attemptOverlay ? attemptOverlay.querySelector(".attempt-card") : null;
+const victoryCrown = document.getElementById("victoryCrown");
 const attemptBadge = document.getElementById("attemptBadge");
 const attemptTitle = document.getElementById("attemptTitle");
 const attemptStats = document.getElementById("attemptStats");
 const completedLevelValue = document.getElementById("completedLevelValue");
 const completedScoreValue = document.getElementById("completedScoreValue");
 const completedBestScoreValue = document.getElementById("completedBestScoreValue");
+const expeditionStat = document.getElementById("expeditionStat");
+const completedExpeditionValue = document.getElementById("completedExpeditionValue");
 const attemptMessage = document.getElementById("attemptMessage");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
+const victoryMenuBtn = document.getElementById("victoryMenuBtn");
 
 const PROGRESS_STORAGE_KEY = "glyphMicrometerProgress";
 let highestUnlockedLevel = 1;
@@ -95,7 +99,7 @@ const LEVEL_MAP = [
   { number: 7, name: "Tide Current", desc: "Three bridges over shifting tide" },
   { number: 8, name: "Combined Obstacles", desc: "Wind, tide, timing & 3 bridges" },
   { number: 9, name: "Advanced Strategy", desc: "Plan sequence: B2 → B3 → B1" },
-  { number: 10, name: "Crown of the Micrometer", desc: "Final ancient trial" }
+  { number: 10, name: "Crown of the Micrometer", desc: "Final Master Challenge" }
 ];
 
 // Level configurations (Level 1 preserved identically; Level 2 adds two separate bridges)
@@ -596,6 +600,88 @@ const LEVELS = {
       }
     ],
     marbleStart: { x: 70, y: 254 }
+  },
+  10: {
+    number: 10,
+    name: "Crown of the Micrometer",
+    subtitle: "Level 10 · Crown of the Micrometer — Final Master Challenge",
+    arenaTitle: "LEVEL 10 · CROWN OF THE MICROMETER",
+    arenaHint:
+      "Objective: Lock N3 (80 mm) → N1 (40 mm) → N2 (50 mm), then cross wind, tide & moving N2!",
+    objectiveHtml:
+      "Final Master Trial: Lock nodes in order <strong>N3 (80.00 mm) → N1 (40.00 mm) → N2 (50.00 mm)</strong> using <strong>Lock Node (Space)</strong>, then guide the marble across <strong>desert wind, tide current &amp; moving Bridge N2</strong> to claim the Crown!",
+    failTip:
+      "Lock N3 (80 mm) → N1 (40 mm) → N2 (50 mm) in sequence, wait for N2's cyan timing window before crossing, and counter the wind and tide.",
+    winMessage:
+      "Grand Triumph! You conquered every trial of the Glyph Micrometer—multi-node order, desert wind, shifting tide, and moving bridge timing!",
+    rewardScore: 1000,
+    isFinalLevel: true,
+    multiNode: true,
+    calibrationOrder: [2, 0, 1],
+    wind: {
+      enabled: true,
+      baseForce: -110,
+      gustAmplitude: 35,
+      gustSpeed: 1.25,
+      drag: 2.9
+    },
+    tide: {
+      enabled: true,
+      maxForce: 130,
+      cycleSpeed: 0.75,
+      drag: 2.9
+    },
+    startPlatform: { x: 24, y: 275, width: 92, height: 225, label: "START" },
+    middlePlatforms: [
+      { x: 224, y: 295, width: 96, height: 205, label: "SANCTUM 1" },
+      { x: 428, y: 315, width: 96, height: 185, label: "SANCTUM 2" }
+    ],
+    destPlatform: { x: 632, y: 340, width: 144, height: 160, label: "CROWN" },
+    bridges: [
+      {
+        id: 1,
+        label: "N1",
+        x: 116,
+        width: 108,
+        height: 18,
+        minY: 215,
+        maxY: 315,
+        targetY: 275,
+        targetValue: 40,
+        tolerance: 1.5
+      },
+      {
+        id: 2,
+        label: "N2",
+        x: 320,
+        width: 108,
+        height: 18,
+        minY: 235,
+        maxY: 355,
+        targetY: 295,
+        targetValue: 50,
+        tolerance: 1.75,
+        moving: {
+          enabled: true,
+          amplitude: 25,
+          speed: 0.64,
+          windowPx: 15
+        }
+      },
+      {
+        id: 3,
+        label: "N3",
+        x: 524,
+        width: 108,
+        height: 18,
+        minY: 295,
+        maxY: 395,
+        targetY: 315,
+        targetValue: 80,
+        tolerance: 1.5
+      }
+    ],
+    marbleStart: { x: 70, y: 259 }
   }
 };
 
@@ -1322,7 +1408,11 @@ function drawCalibrationBridge(ctx, bridge, index) {
     : `${prefix}${isActive ? "ACTIVE · " : ""}${offsetSign}${offsetPx} px`;
 
   if (level.multiNode) {
-    if (bridge.isLockedIn) {
+    if (bridge.isLockedIn && bridge.moving && bridge.moving.enabled) {
+      pillText = isCalibrated
+        ? `✓ ${bridgeLabel} WINDOW OPEN`
+        : `${bridgeLabel} WAIT TIMING`;
+    } else if (bridge.isLockedIn) {
       pillText = `✓ ${bridgeLabel} LOCKED`;
     } else if (isActive && bridge.isAligned) {
       pillText = `✓ ${bridgeLabel} READY (SPACE)`;
@@ -1453,7 +1543,7 @@ function drawDesertWind(ctx, width) {
   const textW = ctx.measureText(label).width;
   const pillW = textW + 20;
   const pillX = width - 22 - pillW;
-  const pillY = level.wind && level.wind.enabled ? 52 : 22;
+  const pillY = 22;
 
   ctx.fillStyle = "rgba(42, 26, 14, 0.84)";
   ctx.strokeStyle = "#facc15";
@@ -1803,7 +1893,13 @@ function syncBridgeCalibration() {
     if (level.multiNode) {
       bridge.isAligned =
         Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
-      bridge.isCalibrated = bridge.isLockedIn;
+      if (bridge.moving && bridge.moving.enabled) {
+        bridge.isCalibrated =
+          bridge.isLockedIn &&
+          Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
+      } else {
+        bridge.isCalibrated = bridge.isLockedIn;
+      }
     } else if (bridge.moving && bridge.moving.enabled) {
       bridge.isCalibrated =
         Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
@@ -1833,14 +1929,17 @@ function syncBridgeCalibration() {
   if (bridgeCalibrationBadge) {
     const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
     if (level.multiNode) {
+      const allLocked = arena.bridges.every((b) => b.isLockedIn);
       bridgeCalibrationBadge.textContent = allCalibrated
         ? "Sequence Locked ✓"
-        : activeBridge.isAligned
-          ? `Lock ${activeBridge.label}!`
-          : `Calibrate ${activeBridge.label}`;
+        : allLocked
+          ? "Wait Timing Window"
+          : activeBridge.isAligned
+            ? `Lock ${activeBridge.label}!`
+            : `Calibrate ${activeBridge.label}`;
       bridgeCalibrationBadge.classList.toggle(
         "is-calibrated",
-        allCalibrated || activeBridge.isAligned
+        allCalibrated || (!allLocked && activeBridge.isAligned)
       );
     } else if (arena.bridges.length > 1) {
       bridgeCalibrationBadge.textContent = allCalibrated
@@ -2024,9 +2123,15 @@ function updateMicrometerDial(dt) {
  * Shows the attempt failure or Level Completed screen on top of the canvas.
  */
 function showAttemptOutcome(outcome, badgeText, titleText, messageText, completionInfo = null) {
+  const isGrandVictory = outcome === "won" && Boolean(completionInfo && completionInfo.isGrandVictory);
+
   if (attemptCard) {
     attemptCard.classList.toggle("is-failure", outcome === "failed");
-    attemptCard.classList.toggle("is-success", outcome === "won");
+    attemptCard.classList.toggle("is-success", outcome === "won" && !isGrandVictory);
+    attemptCard.classList.toggle("is-grand-victory", isGrandVictory);
+  }
+  if (victoryCrown) {
+    victoryCrown.classList.toggle("is-hidden", !isGrandVictory);
   }
   if (attemptBadge) {
     attemptBadge.textContent = badgeText;
@@ -2049,6 +2154,12 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
           ? `${completionInfo.bestScore} (New!)`
           : String(completionInfo.bestScore);
       }
+      if (expeditionStat) {
+        expeditionStat.classList.toggle("is-hidden", !isGrandVictory);
+      }
+      if (completedExpeditionValue && isGrandVictory) {
+        completedExpeditionValue.textContent = String(completionInfo.totalBestScore ?? getTotalBestScore());
+      }
     }
   }
   if (attemptMessage) {
@@ -2057,7 +2168,10 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
 
   const nextNumber = hudState.levelNumber + 1;
   const hasPlayableNext =
-    outcome === "won" && isLevelUnlocked(nextNumber) && Boolean(LEVELS[nextNumber]);
+    outcome === "won" &&
+    !isGrandVictory &&
+    isLevelUnlocked(nextNumber) &&
+    Boolean(LEVELS[nextNumber]);
 
   if (nextLevelBtn) {
     nextLevelBtn.classList.toggle("is-hidden", !hasPlayableNext);
@@ -2067,9 +2181,16 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
   }
   if (attemptRestartBtn) {
     attemptRestartBtn.textContent =
-      outcome === "won" ? "Replay Level" : `Retry Level ${hudState.levelNumber}`;
+      isGrandVictory
+        ? "Replay Final Trial"
+        : outcome === "won"
+          ? "Replay Level"
+          : `Retry Level ${hudState.levelNumber}`;
     attemptRestartBtn.classList.toggle("hud-btn-primary", !hasPlayableNext);
     attemptRestartBtn.classList.toggle("hud-btn-secondary", hasPlayableNext);
+  }
+  if (victoryMenuBtn) {
+    victoryMenuBtn.classList.toggle("is-hidden", !isGrandVictory);
   }
   if (attemptOverlay) {
     attemptOverlay.classList.remove("is-hidden");
@@ -2283,10 +2404,32 @@ function updateMarbleMovement(dt) {
     // Record completion, save best score, and unlock the next sequential level
     const nextNumber = level.number + 1;
     const { bestScore, isNewBest } = recordLevelCompletion(level.number, attemptScore);
+    const isGrandVictory = Boolean(level.isFinalLevel || level.number >= LEVEL_MAP.length);
 
     updateHud();
     if (statusElement) {
-      statusElement.textContent = `Level ${level.number} Completed!`;
+      statusElement.textContent = isGrandVictory
+        ? "Grand Victory! All 10 Levels Complete!"
+        : `Level ${level.number} Completed!`;
+    }
+
+    if (isGrandVictory) {
+      const totalBestScore = getTotalBestScore();
+      showAttemptOutcome(
+        "won",
+        "Final Victory",
+        "Crown of the Micrometer Mastered!",
+        `${level.winMessage} All 10 ancient trials are now complete with a total expedition score of ${totalBestScore}.`,
+        {
+          levelNumber: level.number,
+          levelScore: attemptScore,
+          bestScore,
+          isNewBest,
+          isGrandVictory: true,
+          totalBestScore
+        }
+      );
+      return;
     }
 
     const unlockNotice = LEVELS[nextNumber]
@@ -2648,6 +2791,10 @@ function initApp() {
 
   if (nextLevelBtn) {
     nextLevelBtn.addEventListener("click", goToNextLevel);
+  }
+
+  if (victoryMenuBtn) {
+    victoryMenuBtn.addEventListener("click", openMainMenu);
   }
 
   if (selectBridge1Btn) {

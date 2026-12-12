@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 9 · Checkpoint 1</p>
+      <p class="menu-version">Phase 9 · Checkpoint 2</p>
     </div>
 
     <!-- Functional 10-Level Map panel inside the temple courtyard -->
@@ -365,6 +365,9 @@
         <!-- Attempt outcome / Level Completed overlay (hidden during normal play) -->
         <div id="attemptOverlay" class="attempt-overlay is-hidden" role="alertdialog" aria-labelledby="attemptTitle" aria-describedby="attemptMessage">
           <div class="attempt-card">
+            <div id="victoryCrown" class="victory-crown is-hidden" aria-hidden="true">
+              ◇ CROWN OF THE MICROMETER MASTERED ◇
+            </div>
             <span id="attemptBadge" class="attempt-badge">Attempt Failed</span>
             <h2 id="attemptTitle" class="attempt-title">Marble Fell!</h2>
             <div id="attemptStats" class="attempt-stats is-hidden" aria-label="Level completion summary">
@@ -380,6 +383,10 @@
                 <span class="attempt-stat-label">Best Score</span>
                 <strong id="completedBestScoreValue" class="attempt-stat-value stat-cyan">100</strong>
               </div>
+              <div id="expeditionStat" class="attempt-stat is-hidden">
+                <span class="attempt-stat-label">Expedition Total</span>
+                <strong id="completedExpeditionValue" class="attempt-stat-value stat-gold">0</strong>
+              </div>
             </div>
             <p id="attemptMessage" class="attempt-message">
               Calibrate the sandstone bridge to 65.00 mm before crossing the canyon.
@@ -390,6 +397,9 @@
               </button>
               <button id="attemptRestartBtn" class="hud-btn hud-btn-primary" type="button">
                 Restart Attempt
+              </button>
+              <button id="victoryMenuBtn" class="hud-btn hud-btn-secondary is-hidden" type="button">
+                Main Menu
               </button>
             </div>
           </div>
