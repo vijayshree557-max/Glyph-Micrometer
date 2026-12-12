@@ -2812,9 +2812,9 @@ function playAgainFromStart() {
   attemptState = "playing";
   hudState.score = getTotalBestScore();
   savedSelectedLevel = 1;
+  loadLevel(1);
   saveProgress();
   syncLevelSelectUI();
-  loadLevel(1);
   hideAttemptOutcome();
   initCanvasScene();
   startGameLoop();
