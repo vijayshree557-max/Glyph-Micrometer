@@ -829,6 +829,13 @@ function loadProgress() {
         }
       });
     }
+    if (completedLevels.size > 0) {
+      const maxCompleted = Math.max(...completedLevels);
+      highestUnlockedLevel = Math.max(
+        highestUnlockedLevel,
+        Math.min(LEVEL_MAP.length, maxCompleted + 1)
+      );
+    }
     if (parsed.bestScores && typeof parsed.bestScores === "object") {
       bestScores = {};
       Object.entries(parsed.bestScores).forEach(([key, val]) => {
@@ -1132,7 +1139,7 @@ function setActiveBridge(index) {
   arena.activeBridgeIndex = index;
   const activeBridge = arena.bridges[index];
   micrometerState.value = activeBridge.dialValue;
-  syncBridgeCalibration();
+  renderMicrometerDial();
 }
 
 /**
@@ -1655,7 +1662,9 @@ function drawTimingIndicator(ctx, width) {
   ctx.fillText(
     movingBridge.isCalibrated
       ? "✓ WINDOW OPEN — CROSS NOW!"
-      : "CALIBRATE DIAL TO ALIGN IN CENTER",
+      : movingBridge.isLockedIn
+        ? "WAIT FOR CYAN TIMING WINDOW"
+        : "CALIBRATE DIAL TO ALIGN IN CENTER",
     centerX,
     panelY + 55
   );
@@ -2089,17 +2098,19 @@ function renderMicrometerDial() {
  */
 function updateMicrometerDial(dt) {
   const activeBridge = arena.bridges[arena.activeBridgeIndex];
-  if (!activeBridge || activeBridge.isLockedIn) {
+  if (!activeBridge) {
     return;
   }
 
-  const dialDirection = (keysPressed.dialUp ? 1 : 0) - (keysPressed.dialDown ? 1 : 0);
-  if (dialDirection !== 0) {
-    activeBridge.dialValue += dialDirection * micrometerState.adjustSpeed * dt;
-    activeBridge.dialValue = Math.max(
-      micrometerState.min,
-      Math.min(micrometerState.max, activeBridge.dialValue)
-    );
+  if (!activeBridge.isLockedIn) {
+    const dialDirection = (keysPressed.dialUp ? 1 : 0) - (keysPressed.dialDown ? 1 : 0);
+    if (dialDirection !== 0) {
+      activeBridge.dialValue += dialDirection * micrometerState.adjustSpeed * dt;
+      activeBridge.dialValue = Math.max(
+        micrometerState.min,
+        Math.min(micrometerState.max, activeBridge.dialValue)
+      );
+    }
   }
 
   micrometerState.value = activeBridge.dialValue;
@@ -2335,6 +2346,7 @@ function updateMarbleMovement(dt) {
   const prevX = marble.x;
   let nextX = marble.x + marble.vx * dt;
   let blockedByEdge = false;
+  const stepSnapTolerance = marble.isGrounded ? 16 : 10;
 
   // Collision against raised uncalibrated bridge edges (or higher stepped bridges)
   for (const bridge of arena.bridges) {
@@ -2346,7 +2358,7 @@ function updateMarbleMovement(dt) {
 
     const blocksAsRaisedStep =
       (!bridge.isCalibrated && bridge.y < bridge.targetY) ||
-      bridge.y < marble.y + marble.radius - 8;
+      bridge.y < marble.y + marble.radius - stepSnapTolerance;
 
     if (blocksAsRaisedStep && overlapsBridgeVertically) {
       if (marble.x <= bridgeLeft && nextX + marble.radius > bridgeLeft) {
@@ -2368,7 +2380,7 @@ function updateMarbleMovement(dt) {
     arena.destPlatform
   ];
   for (const platform of solidPlatforms) {
-    if (marble.y + marble.radius > platform.y + 4) {
+    if (marble.y + marble.radius > platform.y + stepSnapTolerance) {
       const leftEdge = platform.x;
       const rightEdge = platform.x + platform.width;
       if (marble.x <= leftEdge && nextX + marble.radius > leftEdge) {
@@ -2386,7 +2398,6 @@ function updateMarbleMovement(dt) {
 
   // Resolve vertical support or canyon gravity fall
   const supportY = getSupportSurfaceY(marble);
-  const stepSnapTolerance = marble.isGrounded ? 16 : 10;
   if (
     supportY !== null &&
     marble.y + marble.radius <= supportY + stepSnapTolerance &&
@@ -2670,8 +2681,25 @@ function restartAttempt() {
     arena.marble.rotation = 0;
     arena.autoSwitchedIndices = new Set();
     arena.hasMovedThisAttempt = false;
+    windState.time = 0;
+    windState.currentForce = level.wind && level.wind.enabled ? level.wind.baseForce : 0;
+    tideState.time = 0;
+    tideState.currentForce =
+      level.tide && level.tide.enabled ? Math.sin(0.6) * level.tide.maxForce : 0;
+    arena.bridges.forEach((bridge) => {
+      bridge.motionTime = 0;
+      bridge.oscOffset = 0;
+      bridge.displayValue = bridge.dialValue;
+    });
+    if (arena.bridges[0]) {
+      micrometerState.displayValue = arena.bridges[0].dialValue;
+    }
     setActiveBridge(0);
     hudState.marbleStatus = "Stationary";
+  }
+
+  if (statusElement) {
+    statusElement.textContent = `Ready (Level ${level.number})`;
   }
 
   hideAttemptOutcome();
@@ -2869,7 +2897,10 @@ function initApp() {
   }
 
   if (resetGameBtn) {
-    resetGameBtn.addEventListener("click", resetGame);
+    resetGameBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      resetGame();
+    });
   }
 
   if (attemptRestartBtn) {
@@ -2889,23 +2920,38 @@ function initApp() {
   }
 
   if (selectBridge1Btn) {
-    selectBridge1Btn.addEventListener("click", () => setActiveBridge(0));
+    selectBridge1Btn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      setActiveBridge(0);
+    });
   }
 
   if (selectBridge2Btn) {
-    selectBridge2Btn.addEventListener("click", () => setActiveBridge(1));
+    selectBridge2Btn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      setActiveBridge(1);
+    });
   }
 
   if (selectBridge3Btn) {
-    selectBridge3Btn.addEventListener("click", () => setActiveBridge(2));
+    selectBridge3Btn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      setActiveBridge(2);
+    });
   }
 
   if (lockNodeBtn) {
-    lockNodeBtn.addEventListener("click", lockCurrentNode);
+    lockNodeBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      lockCurrentNode();
+    });
   }
 
   if (backToMenuBtn) {
-    backToMenuBtn.addEventListener("click", openMainMenu);
+    backToMenuBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      openMainMenu();
+    });
   }
 
   document.addEventListener("keydown", (event) => {
@@ -2979,6 +3025,10 @@ function initApp() {
       event.preventDefault();
     } else if (event.key === " " && !(target instanceof HTMLButtonElement)) {
       event.preventDefault();
+    }
+
+    if (attemptState !== "playing") {
+      return;
     }
 
     const isLeftKey =
