@@ -1418,6 +1418,17 @@ function drawCalibrationBridge(ctx, bridge, index) {
 
   // Calibration status pill above bridge
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (level.multiNode && !bridge.isLockedIn) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = isActive ? "rgba(250, 204, 21, 0.85)" : "rgba(217, 155, 82, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 1, targetY - 28);
+    ctx.lineTo(x + 1, targetY + height);
+    ctx.stroke();
+    ctx.restore();
+  }
   const centerX = x + width / 2;
   const pillY = y - 24;
   const offsetPx = Math.round(targetY - y);
@@ -2301,19 +2312,25 @@ function getSupportSurfaceY(marble) {
     arena.destPlatform
   ];
 
+  let bestSurfaceY = null;
+
   for (const platform of solidPlatforms) {
     if (x >= platform.x && x <= platform.x + platform.width) {
-      return platform.y;
+      if (bestSurfaceY === null || platform.y < bestSurfaceY) {
+        bestSurfaceY = platform.y;
+      }
     }
   }
 
   for (const bridge of arena.bridges) {
-    if (x > bridge.x && x < bridge.x + bridge.width && bridge.isCalibrated) {
-      return bridge.y;
+    if (x >= bridge.x && x <= bridge.x + bridge.width && bridge.isCalibrated) {
+      if (bestSurfaceY === null || bridge.y < bestSurfaceY) {
+        bestSurfaceY = bridge.y;
+      }
     }
   }
 
-  return null;
+  return bestSurfaceY;
 }
 
 /**
@@ -2362,15 +2379,20 @@ function updateMarbleMovement(dt) {
   let blockedByEdge = false;
   const stepSnapTolerance = marble.isGrounded ? 16 : 10;
 
-  // Collision against raised uncalibrated bridge edges (or higher stepped bridges)
+  // Collision against raised uncalibrated bridge edges (or sealed multi-node bridges)
   for (const bridge of arena.bridges) {
     const bridgeLeft = bridge.x;
     const bridgeRight = bridge.x + bridge.width;
+    const isSealedMultiNode = Boolean(level.multiNode && !bridge.isLockedIn);
     const overlapsBridgeVertically =
-      marble.y + marble.radius > bridge.y + 2 &&
-      marble.y - marble.radius < bridge.y + bridge.height;
+      (marble.y + marble.radius > bridge.y + 2 &&
+        marble.y - marble.radius < bridge.y + bridge.height) ||
+      (isSealedMultiNode &&
+        marble.y + marble.radius > bridge.targetY - 24 &&
+        marble.y - marble.radius < bridge.targetY + bridge.height + 24);
 
     const blocksAsRaisedStep =
+      isSealedMultiNode ||
       (!bridge.isCalibrated && bridge.y < bridge.targetY) ||
       bridge.y < marble.y + marble.radius - stepSnapTolerance;
 
@@ -2410,20 +2432,36 @@ function updateMarbleMovement(dt) {
   // Keep marble within outer horizontal arena limits
   marble.x = Math.max(marble.radius, Math.min(ARENA_CONFIG.width - marble.radius, nextX));
 
-  // Resolve vertical support or canyon gravity fall
+  // Resolve vertical support or canyon gravity fall (with swept landing detection)
   const supportY = getSupportSurfaceY(marble);
-  if (
-    supportY !== null &&
-    marble.y + marble.radius <= supportY + stepSnapTolerance &&
-    marble.vy >= 0
-  ) {
-    marble.y = supportY - marble.radius;
-    marble.vy = 0;
-    marble.isGrounded = true;
-  } else {
-    marble.isGrounded = false;
+  const prevBottom = marble.y + marble.radius;
+
+  if (marble.isGrounded) {
+    if (supportY !== null && prevBottom <= supportY + stepSnapTolerance) {
+      marble.y = supportY - marble.radius;
+      marble.vy = 0;
+      marble.isGrounded = true;
+    } else {
+      marble.isGrounded = false;
+    }
+  }
+
+  if (!marble.isGrounded) {
     marble.vy += marble.gravity * dt;
-    marble.y += marble.vy * dt;
+    const nextY = marble.y + marble.vy * dt;
+    const nextBottom = nextY + marble.radius;
+    if (
+      supportY !== null &&
+      marble.vy >= 0 &&
+      prevBottom <= supportY + stepSnapTolerance &&
+      nextBottom >= supportY
+    ) {
+      marble.y = supportY - marble.radius;
+      marble.vy = 0;
+      marble.isGrounded = true;
+    } else {
+      marble.y = nextY;
+    }
   }
 
   // Rotate marble proportional to horizontal distance traveled
