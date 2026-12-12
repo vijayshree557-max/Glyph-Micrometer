@@ -72,9 +72,13 @@ const completedBestScoreValue = document.getElementById("completedBestScoreValue
 const expeditionStat = document.getElementById("expeditionStat");
 const completedExpeditionValue = document.getElementById("completedExpeditionValue");
 const attemptMessage = document.getElementById("attemptMessage");
+const victoryLevelsSection = document.getElementById("victoryLevelsSection");
+const victoryLevelsCount = document.getElementById("victoryLevelsCount");
+const victoryLevelsGrid = document.getElementById("victoryLevelsGrid");
 const attemptRestartBtn = document.getElementById("attemptRestartBtn");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
-const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+const playAgainBtn = document.getElementById("playAgainBtn");
+const victoryLevelMapBtn = document.getElementById("victoryLevelMapBtn");
 
 const PROGRESS_STORAGE_KEY = "glyphMicrometerProgress";
 let highestUnlockedLevel = 1;
@@ -2120,6 +2124,55 @@ function updateMicrometerDial(dt) {
 }
 
 /**
+ * Renders the 10-level completion summary grid inside the Final Victory screen.
+ */
+function renderVictoryLevelsSummary() {
+  if (victoryLevelsCount) {
+    victoryLevelsCount.textContent = `${completedLevels.size} / ${LEVEL_MAP.length} Completed`;
+  }
+  if (!victoryLevelsGrid) {
+    return;
+  }
+  victoryLevelsGrid.innerHTML = "";
+
+  LEVEL_MAP.forEach((entry) => {
+    const isCompleted = completedLevels.has(entry.number);
+    const bestScore = bestScores[entry.number] || 0;
+
+    const chip = document.createElement("div");
+    chip.className = `victory-level-chip${isCompleted ? " is-completed" : ""}`;
+    chip.setAttribute("role", "listitem");
+
+    const topRow = document.createElement("div");
+    topRow.className = "victory-level-chip-top";
+
+    const numLabel = document.createElement("span");
+    numLabel.textContent = `L${entry.number}`;
+
+    const statusIcon = document.createElement("span");
+    statusIcon.className = "victory-level-status";
+    statusIcon.textContent = isCompleted ? "✓" : "○";
+
+    topRow.appendChild(numLabel);
+    topRow.appendChild(statusIcon);
+
+    const nameLabel = document.createElement("span");
+    nameLabel.className = "victory-level-chip-name";
+    nameLabel.textContent = entry.name;
+    nameLabel.title = entry.name;
+
+    const scoreLabel = document.createElement("span");
+    scoreLabel.className = "victory-level-chip-score";
+    scoreLabel.textContent = isCompleted ? `${bestScore} pts` : "—";
+
+    chip.appendChild(topRow);
+    chip.appendChild(nameLabel);
+    chip.appendChild(scoreLabel);
+    victoryLevelsGrid.appendChild(chip);
+  });
+}
+
+/**
  * Shows the attempt failure or Level Completed screen on top of the canvas.
  */
 function showAttemptOutcome(outcome, badgeText, titleText, messageText, completionInfo = null) {
@@ -2165,6 +2218,12 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
   if (attemptMessage) {
     attemptMessage.textContent = messageText;
   }
+  if (victoryLevelsSection) {
+    victoryLevelsSection.classList.toggle("is-hidden", !isGrandVictory);
+    if (isGrandVictory) {
+      renderVictoryLevelsSummary();
+    }
+  }
 
   const nextNumber = hudState.levelNumber + 1;
   const hasPlayableNext =
@@ -2179,18 +2238,18 @@ function showAttemptOutcome(outcome, badgeText, titleText, messageText, completi
       nextLevelBtn.textContent = `Next Level (Level ${nextNumber})`;
     }
   }
+  if (playAgainBtn) {
+    playAgainBtn.classList.toggle("is-hidden", !isGrandVictory);
+  }
   if (attemptRestartBtn) {
+    attemptRestartBtn.classList.toggle("is-hidden", isGrandVictory);
     attemptRestartBtn.textContent =
-      isGrandVictory
-        ? "Replay Final Trial"
-        : outcome === "won"
-          ? "Replay Level"
-          : `Retry Level ${hudState.levelNumber}`;
+      outcome === "won" ? "Replay Level" : `Retry Level ${hudState.levelNumber}`;
     attemptRestartBtn.classList.toggle("hud-btn-primary", !hasPlayableNext);
     attemptRestartBtn.classList.toggle("hud-btn-secondary", hasPlayableNext);
   }
-  if (victoryMenuBtn) {
-    victoryMenuBtn.classList.toggle("is-hidden", !isGrandVictory);
+  if (victoryLevelMapBtn) {
+    victoryLevelMapBtn.classList.toggle("is-hidden", !isGrandVictory);
   }
   if (attemptOverlay) {
     attemptOverlay.classList.remove("is-hidden");
@@ -2418,8 +2477,8 @@ function updateMarbleMovement(dt) {
       showAttemptOutcome(
         "won",
         "Final Victory",
-        "Crown of the Micrometer Mastered!",
-        `${level.winMessage} All 10 ancient trials are now complete with a total expedition score of ${totalBestScore}.`,
+        "Congratulations! All 10 Trials Mastered!",
+        `${level.winMessage} Final expedition score: ${totalBestScore} points across ${completedLevels.size} of ${LEVEL_MAP.length} completed trials.`,
         {
           levelNumber: level.number,
           levelScore: attemptScore,
@@ -2704,6 +2763,34 @@ function openMainMenu() {
 }
 
 /**
+ * Restarts the expedition cleanly from Level 1 while preserving saved progress.
+ */
+function playAgainFromStart() {
+  clearMovementKeys();
+  attemptState = "playing";
+  hudState.score = getTotalBestScore();
+  savedSelectedLevel = 1;
+  saveProgress();
+  syncLevelSelectUI();
+  loadLevel(1);
+  hideAttemptOutcome();
+  initCanvasScene();
+  startGameLoop();
+  if (statusElement) {
+    statusElement.textContent = "Playing Level 1 · Fresh Run!";
+  }
+}
+
+/**
+ * Opens the 10-Level Temple Map directly from the Final Victory screen.
+ */
+function openLevelMapFromVictory() {
+  openMainMenu();
+  syncLevelSelectUI();
+  showMenuPanel(levelSelectPanel);
+}
+
+/**
  * Initializes the canvas and renders the sandstone game arena.
  */
 function initCanvasScene() {
@@ -2793,8 +2880,12 @@ function initApp() {
     nextLevelBtn.addEventListener("click", goToNextLevel);
   }
 
-  if (victoryMenuBtn) {
-    victoryMenuBtn.addEventListener("click", openMainMenu);
+  if (playAgainBtn) {
+    playAgainBtn.addEventListener("click", playAgainFromStart);
+  }
+
+  if (victoryLevelMapBtn) {
+    victoryLevelMapBtn.addEventListener("click", openLevelMapFromVictory);
   }
 
   if (selectBridge1Btn) {

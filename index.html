@@ -121,7 +121,7 @@
         </button>
       </nav>
 
-      <p class="menu-version">Phase 9 · Checkpoint 2</p>
+      <p class="menu-version">Phase 9 · Checkpoint 3</p>
     </div>
 
     <!-- Functional 10-Level Map panel inside the temple courtyard -->
@@ -384,22 +384,32 @@
                 <strong id="completedBestScoreValue" class="attempt-stat-value stat-cyan">100</strong>
               </div>
               <div id="expeditionStat" class="attempt-stat is-hidden">
-                <span class="attempt-stat-label">Expedition Total</span>
+                <span class="attempt-stat-label">Final Score</span>
                 <strong id="completedExpeditionValue" class="attempt-stat-value stat-gold">0</strong>
               </div>
             </div>
             <p id="attemptMessage" class="attempt-message">
               Calibrate the sandstone bridge to 65.00 mm before crossing the canyon.
             </p>
+            <div id="victoryLevelsSection" class="victory-levels-section is-hidden" aria-label="Completed levels summary">
+              <div class="victory-levels-header">
+                <span class="victory-levels-heading">Expedition Trials</span>
+                <strong id="victoryLevelsCount" class="victory-levels-count">10 / 10 Completed</strong>
+              </div>
+              <div id="victoryLevelsGrid" class="victory-levels-grid" role="list"></div>
+            </div>
             <div class="attempt-actions">
               <button id="nextLevelBtn" class="hud-btn hud-btn-primary is-hidden" type="button">
                 Next Level
               </button>
+              <button id="playAgainBtn" class="hud-btn hud-btn-primary is-hidden" type="button">
+                Play Again
+              </button>
               <button id="attemptRestartBtn" class="hud-btn hud-btn-primary" type="button">
                 Restart Attempt
               </button>
-              <button id="victoryMenuBtn" class="hud-btn hud-btn-secondary is-hidden" type="button">
-                Main Menu
+              <button id="victoryLevelMapBtn" class="hud-btn hud-btn-secondary is-hidden" type="button">
+                Level Map
               </button>
             </div>
           </div>
