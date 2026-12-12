@@ -550,6 +550,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
@@ -690,6 +691,8 @@ body {
 }
 
 .objective-text {
+  flex: 1 1 220px;
+  min-width: 0;
   font-size: 0.88rem;
   line-height: 1.45;
   color: #f3e3ce;
@@ -1359,6 +1362,77 @@ body {
   gap: 10px;
 }
 
+.touch-controls-bar {
+  width: 100%;
+  max-width: 800px;
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.touch-control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 180px;
+}
+
+.touch-control-group:last-child {
+  justify-content: flex-end;
+}
+
+.touch-btn {
+  flex: 1 1 0;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--sand-gold);
+  background: linear-gradient(180deg, rgba(168, 109, 57, 0.36) 0%, rgba(92, 55, 24, 0.54) 100%);
+  color: var(--sand-cream);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(243, 213, 165, 0.24);
+  transition:
+    background 0.12s var(--ease-smooth),
+    border-color 0.12s var(--ease-smooth),
+    transform 0.12s var(--ease-smooth);
+}
+
+.touch-btn-dial {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.24) 0%, rgba(8, 47, 73, 0.5) 100%);
+  color: #e0f2fe;
+}
+
+.touch-btn.is-active,
+.touch-btn:active {
+  transform: translateY(1px) scale(0.98);
+  border-color: #93e2fd;
+  background: linear-gradient(180deg, #56ccf2 0%, var(--relic-cyan-deep) 100%);
+  color: #06253b;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+}
+
+.touch-btn-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
 .canvas-meta-bar {
   width: 100%;
   max-width: 800px;
@@ -1489,7 +1563,44 @@ body {
 /* =========================================================
    Responsive Breakpoints & Accessibility
    ========================================================= */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .touch-controls-bar {
+    display: flex;
+  }
+
+  .bridge-select-btn,
+  .lock-node-btn {
+    min-height: 38px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .micrometer-controls,
+  .bridge-switch-hint,
+  .controls-hint {
+    display: none;
+  }
+}
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .canvas-stage {
+    max-width: min(800px, calc((100dvh - 130px) * 1.6));
+  }
+}
+
 @media (max-width: 780px) {
+  .menu-level-map {
+    max-width: 100%;
+  }
+
+  .level-map-grid {
+    gap: 8px;
+  }
+
+  .level-item {
+    padding: 10px;
+  }
+
   .game-hud {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1565,6 +1676,34 @@ body {
     justify-content: center;
   }
 
+  .calibration-status-row,
+  .bridge-selector-row,
+  .node-control-row,
+  .node-sequence {
+    justify-content: center;
+  }
+
+  .bridge-switch-hint {
+    margin-left: 0;
+  }
+
+  .touch-control-group {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .touch-control-group:last-child {
+    justify-content: center;
+  }
+
+  .attempt-overlay {
+    padding: 8px;
+  }
+
+  .attempt-card {
+    padding: 16px 14px;
+  }
+
   .attempt-card.is-grand-victory .attempt-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1577,6 +1716,28 @@ body {
 @media (max-width: 440px) {
   .game-hud {
     grid-template-columns: 1fr;
+  }
+
+  .level-item {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .level-number-badge {
+    width: 30px;
+    height: 30px;
+    font-size: 0.78rem;
+  }
+
+  .level-badge {
+    padding: 3px 7px;
+    font-size: 0.65rem;
+  }
+
+  .touch-btn {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
   }
 }
 

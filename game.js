@@ -43,6 +43,10 @@ const keyHintUpArrow = document.getElementById("keyHintUpArrow");
 const keyHintW = document.getElementById("keyHintW");
 const keyHintDownArrow = document.getElementById("keyHintDownArrow");
 const keyHintS = document.getElementById("keyHintS");
+const touchLeftBtn = document.getElementById("touchLeftBtn");
+const touchRightBtn = document.getElementById("touchRightBtn");
+const touchDialDownBtn = document.getElementById("touchDialDownBtn");
+const touchDialUpBtn = document.getElementById("touchDialUpBtn");
 
 const micrometerDialRotor = document.getElementById("micrometerDialRotor");
 const dialMeasurementValue = document.getElementById("dialMeasurementValue");
@@ -1156,16 +1160,21 @@ function setupCanvas(targetCanvas) {
     return null;
   }
 
+  const rect = targetCanvas.getBoundingClientRect();
+  const displayWidth = rect.width > 0 ? rect.width : ARENA_CONFIG.width;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const backingWidth = Math.round(ARENA_CONFIG.width * dpr);
-  const backingHeight = Math.round(ARENA_CONFIG.height * dpr);
+  const backingWidth = Math.max(320, Math.round(displayWidth * dpr));
+  const backingHeight = Math.round(
+    backingWidth * (ARENA_CONFIG.height / ARENA_CONFIG.width)
+  );
 
   if (targetCanvas.width !== backingWidth || targetCanvas.height !== backingHeight) {
     targetCanvas.width = backingWidth;
     targetCanvas.height = backingHeight;
   }
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const scale = backingWidth / ARENA_CONFIG.width;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   return ctx;
 }
 
@@ -1892,6 +1901,11 @@ function clearMovementKeys() {
   keysPressed.right = false;
   keysPressed.dialUp = false;
   keysPressed.dialDown = false;
+  [touchLeftBtn, touchRightBtn, touchDialDownBtn, touchDialUpBtn].forEach((btn) => {
+    if (btn) {
+      btn.classList.remove("is-active");
+    }
+  });
   syncKeyHints();
 }
 
@@ -2819,6 +2833,72 @@ function openLevelMapFromVictory() {
 }
 
 /**
+ * Updates the displayed canvas dimensions readout to match the responsive viewport size.
+ */
+function updateCanvasDimensionsReadout() {
+  if (!dimensionsElement || !canvas) {
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    dimensionsElement.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)} px`;
+  } else {
+    dimensionsElement.textContent = `${ARENA_CONFIG.width} × ${ARENA_CONFIG.height}`;
+  }
+}
+
+/**
+ * Re-scales the canvas safely when the viewport or device orientation changes.
+ */
+function handleViewportResize() {
+  if (!canvas) {
+    return;
+  }
+  const ctx = setupCanvas(canvas);
+  if (ctx) {
+    updateCanvasDimensionsReadout();
+    renderArena(ctx, ARENA_CONFIG.width, ARENA_CONFIG.height);
+  }
+}
+
+/**
+ * Binds press-and-hold pointer/touch behavior cleanly to a mobile control button.
+ */
+function bindHoldTouchButton(button, keyName) {
+  if (!button) {
+    return;
+  }
+
+  const release = () => {
+    keysPressed[keyName] = false;
+    button.classList.remove("is-active");
+    syncKeyHints();
+  };
+
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (!isGameScreenActive() || attemptState !== "playing") {
+      return;
+    }
+    if (typeof button.setPointerCapture === "function") {
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported
+      }
+    }
+    keysPressed[keyName] = true;
+    button.classList.add("is-active");
+    syncKeyHints();
+  });
+
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+/**
  * Initializes the canvas and renders the sandstone game arena.
  */
 function initCanvasScene() {
@@ -2834,13 +2914,11 @@ function initCanvasScene() {
     return;
   }
 
-  if (dimensionsElement) {
-    dimensionsElement.textContent = `${ARENA_CONFIG.width} × ${ARENA_CONFIG.height}`;
-  }
+  updateCanvasDimensionsReadout();
 
   renderArena(ctx, ARENA_CONFIG.width, ARENA_CONFIG.height);
 
-  if (statusElement) {
+  if (statusElement && attemptState === "playing") {
     statusElement.textContent = `Ready (Level ${hudState.levelNumber})`;
   }
 }
@@ -2953,6 +3031,11 @@ function initApp() {
       openMainMenu();
     });
   }
+
+  bindHoldTouchButton(touchLeftBtn, "left");
+  bindHoldTouchButton(touchRightBtn, "right");
+  bindHoldTouchButton(touchDialDownBtn, "dialDown");
+  bindHoldTouchButton(touchDialUpBtn, "dialUp");
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && mainMenuScreen && !mainMenuScreen.classList.contains("is-hidden")) {
@@ -3088,7 +3171,8 @@ function initApp() {
   });
 
   window.addEventListener("blur", clearMovementKeys);
-  window.addEventListener("resize", initCanvasScene);
+  window.addEventListener("resize", handleViewportResize);
+  window.addEventListener("orientationchange", handleViewportResize);
 
   // Load saved progress, sync lock/map state, restore last unlocked level, and render canvas
   loadProgress();
