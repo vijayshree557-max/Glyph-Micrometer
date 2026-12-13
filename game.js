@@ -1058,7 +1058,8 @@ function loadLevel(levelNumber) {
   arena.startPlatform = { ...level.startPlatform };
   arena.middlePlatforms = level.middlePlatforms.map((platform) => ({ ...platform }));
   arena.destPlatform = { ...level.destPlatform };
-  arena.bridges = level.bridges.map((cfg) => ({
+  const order = getCalibrationOrder(level);
+  arena.bridges = level.bridges.map((cfg, idx) => ({
     ...cfg,
     dialValue: 0,
     displayValue: 0,
@@ -1067,9 +1068,9 @@ function loadLevel(levelNumber) {
     y: cfg.maxY,
     isCalibrated: false,
     isLockedIn: false,
-    isAligned: false
+    isAligned: false,
+    isSealed: Boolean(level.multiNode && idx !== (order[0] ?? 0))
   }));
-  const order = getCalibrationOrder(level);
   arena.calibrationStep = 0;
   arena.activeBridgeIndex = order[0] || 0;
   arena.autoSwitchedIndices = new Set();
@@ -1418,7 +1419,7 @@ function drawCalibrationBridge(ctx, bridge, index) {
 
   // Calibration status pill above bridge
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
-  if (level.multiNode && !bridge.isLockedIn) {
+  if (level.multiNode && bridge.isSealed) {
     ctx.save();
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = isActive ? "rgba(250, 204, 21, 0.85)" : "rgba(217, 155, 82, 0.72)";
@@ -1926,22 +1927,29 @@ function clearMovementKeys() {
 function syncBridgeCalibration() {
   const level = LEVELS[hudState.levelNumber] || LEVELS[1];
 
-  arena.bridges.forEach((bridge) => {
+  const activeOrder = getCalibrationOrder(level);
+  arena.bridges.forEach((bridge, index) => {
     bridge.y = computeBridgeY(bridge, bridge.displayValue);
     if (level.multiNode) {
       bridge.isAligned =
         Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
+      const stepIdx = activeOrder.indexOf(index);
+      bridge.isSealed = !bridge.isLockedIn && stepIdx > arena.calibrationStep;
       if (bridge.moving && bridge.moving.enabled) {
         bridge.isCalibrated =
           bridge.isLockedIn &&
           Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
       } else {
-        bridge.isCalibrated = bridge.isLockedIn;
+        const isCurrentActiveNode = index === arena.activeBridgeIndex;
+        bridge.isCalibrated =
+          bridge.isLockedIn || (isCurrentActiveNode && bridge.isAligned);
       }
     } else if (bridge.moving && bridge.moving.enabled) {
+      bridge.isSealed = false;
       bridge.isCalibrated =
         Math.abs(bridge.y - bridge.targetY) <= bridge.moving.windowPx;
     } else {
+      bridge.isSealed = false;
       bridge.isCalibrated =
         Math.abs(bridge.dialValue - bridge.targetValue) <= bridge.tolerance;
     }
@@ -1968,16 +1976,17 @@ function syncBridgeCalibration() {
     const allCalibrated = arena.bridges.every((bridge) => bridge.isCalibrated);
     if (level.multiNode) {
       const allLocked = arena.bridges.every((b) => b.isLockedIn);
-      bridgeCalibrationBadge.textContent = allCalibrated
-        ? "Sequence Locked ✓"
-        : allLocked
-          ? "Wait Timing Window"
-          : activeBridge.isAligned
-            ? `Lock ${activeBridge.label}!`
-            : `Calibrate ${activeBridge.label}`;
+      bridgeCalibrationBadge.textContent =
+        allLocked && allCalibrated
+          ? "Sequence Locked ✓"
+          : allLocked
+            ? "Wait Timing Window"
+            : activeBridge.isAligned
+              ? `Lock ${activeBridge.label}!`
+              : `Calibrate ${activeBridge.label}`;
       bridgeCalibrationBadge.classList.toggle(
         "is-calibrated",
-        allCalibrated || (!allLocked && activeBridge.isAligned)
+        (allLocked && allCalibrated) || (!allLocked && activeBridge.isAligned)
       );
     } else if (arena.bridges.length > 1) {
       bridgeCalibrationBadge.textContent = allCalibrated
@@ -2383,7 +2392,7 @@ function updateMarbleMovement(dt) {
   for (const bridge of arena.bridges) {
     const bridgeLeft = bridge.x;
     const bridgeRight = bridge.x + bridge.width;
-    const isSealedMultiNode = Boolean(level.multiNode && !bridge.isLockedIn);
+    const isSealedMultiNode = Boolean(level.multiNode && bridge.isSealed);
     const overlapsBridgeVertically =
       (marble.y + marble.radius > bridge.y + 2 &&
         marble.y - marble.radius < bridge.y + bridge.height) ||
