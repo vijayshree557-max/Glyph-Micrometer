@@ -1138,6 +1138,10 @@ function loadLevel(levelNumber) {
  * Switches which bridge is currently controlled by the micrometer dial (Level 2).
  */
 function setActiveBridge(index) {
+  const level = LEVELS[hudState.levelNumber] || LEVELS[1];
+  if (level.multiNode) {
+    return;
+  }
   if (index < 0 || index >= arena.bridges.length) {
     return;
   }
@@ -1449,9 +1453,9 @@ function drawCalibrationBridge(ctx, bridge, index) {
     } else if (isActive && bridge.isAligned) {
       pillText = `✓ ${bridgeLabel} READY (SPACE)`;
     } else if (isActive) {
-      pillText = `${bridgeLabel} ACTIVE · ${offsetSign}${offsetPx} px`;
+      pillText = `▶ ${bridgeLabel} ACTIVE · ${offsetSign}${offsetPx} px`;
     } else {
-      pillText = `${bridgeLabel} SEALED`;
+      pillText = `🔒 ${bridgeLabel} SEALED`;
     }
   }
 
@@ -1964,8 +1968,8 @@ function syncBridgeCalibration() {
     if (level.multiNode) {
       const allLocked = arena.bridges.every((b) => b.isLockedIn);
       bridgeCalibrationValue.textContent = allLocked
-        ? "All 3 Calibrated!"
-        : `${activeBridge.label}: ${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
+        ? "All 3 Nodes Locked ✓"
+        : `${activeBridge.label} (Active): ${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
     } else {
       const prefix = arena.bridges.length > 1 ? `Bridge ${activeBridge.id}: ` : "";
       bridgeCalibrationValue.textContent = `${prefix}${activeBridge.dialValue.toFixed(2)} / ${activeBridge.targetValue.toFixed(2)} mm`;
@@ -2014,12 +2018,16 @@ function syncBridgeCalibration() {
         return;
       }
       const shortName = level.calibrationOrder ? node.label : `Node ${node.id}`;
+      const isStepActive = !node.isLockedIn && stepIdx === arena.calibrationStep;
+      const isStepSealed = !node.isLockedIn && stepIdx > arena.calibrationStep;
       pill.classList.toggle("is-locked-done", node.isLockedIn);
-      pill.classList.toggle("is-active", !node.isLockedIn && stepIdx === arena.calibrationStep);
-      pill.classList.toggle("is-sealed", !node.isLockedIn && stepIdx > arena.calibrationStep);
+      pill.classList.toggle("is-active", isStepActive);
+      pill.classList.toggle("is-sealed", isStepSealed);
       pill.textContent = node.isLockedIn
-        ? `${shortName} ✓`
-        : `${shortName} (${node.targetValue} mm)`;
+        ? `✓ ${shortName}`
+        : isStepActive
+          ? `▶ ${shortName} (${node.targetValue} mm)`
+          : `${shortName} (${node.targetValue} mm)`;
     });
     if (lockNodeBtn) {
       lockNodeBtn.disabled = allLocked;
@@ -2076,6 +2084,7 @@ function lockCurrentNode() {
 
   activeNode.isLockedIn = true;
   activeNode.isCalibrated = true;
+  activeNode.isSealed = false;
   activeNode.displayValue = activeNode.dialValue;
 
   const order = getCalibrationOrder(level);
@@ -2083,15 +2092,13 @@ function lockCurrentNode() {
     arena.calibrationStep += 1;
     arena.activeBridgeIndex = order[arena.calibrationStep];
     const nextNode = arena.bridges[arena.activeBridgeIndex];
-    nextNode.dialValue = activeNode.dialValue;
-    nextNode.displayValue = activeNode.displayValue;
+    nextNode.isSealed = false;
     micrometerState.value = nextNode.dialValue;
-    micrometerState.displayValue = nextNode.displayValue;
     if (statusElement) {
-      statusElement.textContent = `${activeNode.label} Locked — Calibrate ${nextNode.label}`;
+      statusElement.textContent = `${activeNode.label} Locked ✓ — Now Calibrate ${nextNode.label} (${nextNode.targetValue} mm)`;
     }
   } else if (statusElement) {
-    statusElement.textContent = "Sequence Complete — Cross to Glyph!";
+    statusElement.textContent = "All 3 Nodes Locked ✓ — Cross to Glyph!";
   }
 
   renderMicrometerDial();
@@ -2157,6 +2164,10 @@ function updateMicrometerDial(dt) {
   }
 
   arena.bridges.forEach((bridge) => {
+    if (bridge.isLockedIn) {
+      bridge.displayValue = bridge.dialValue;
+      return;
+    }
     const bDiff = bridge.dialValue - bridge.displayValue;
     if (Math.abs(bDiff) > 0.001) {
       bridge.displayValue += bDiff * Math.min(1, dt * 16);
@@ -2975,7 +2986,10 @@ function initCanvasScene() {
  */
 function initApp() {
   if (startGameBtn) {
-    startGameBtn.addEventListener("click", openGameScreen);
+    startGameBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      openGameScreen();
+    });
   }
 
   if (levelSelectBtn) {
@@ -2987,7 +3001,8 @@ function initApp() {
   }
 
   if (playSelectedLevelBtn) {
-    playSelectedLevelBtn.addEventListener("click", () => {
+    playSelectedLevelBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
       if (!isLevelUnlocked(hudState.levelNumber) || !LEVELS[hudState.levelNumber]) {
         if (levelSelectFeedback) {
           levelSelectFeedback.textContent = "Select an unlocked playable level to enter.";
@@ -3029,15 +3044,24 @@ function initApp() {
   }
 
   if (attemptRestartBtn) {
-    attemptRestartBtn.addEventListener("click", restartAttempt);
+    attemptRestartBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      restartAttempt();
+    });
   }
 
   if (nextLevelBtn) {
-    nextLevelBtn.addEventListener("click", goToNextLevel);
+    nextLevelBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      goToNextLevel();
+    });
   }
 
   if (playAgainBtn) {
-    playAgainBtn.addEventListener("click", playAgainFromStart);
+    playAgainBtn.addEventListener("click", (event) => {
+      event.currentTarget.blur();
+      playAgainFromStart();
+    });
   }
 
   if (victoryLevelMapBtn) {
@@ -3113,8 +3137,17 @@ function initApp() {
 
     const activeLevel = LEVELS[hudState.levelNumber] || LEVELS[1];
     if (activeLevel.multiNode && attemptState === "playing") {
-      if (event.key === " " || event.key === "Enter") {
-        if (!(target instanceof HTMLButtonElement) || target === lockNodeBtn) {
+      const isLockShortcut =
+        event.key === " " || event.code === "Space" || event.key === "Enter";
+      if (isLockShortcut) {
+        if (event.repeat) {
+          event.preventDefault();
+          return;
+        }
+        const isProtectedHeaderBtn =
+          target instanceof HTMLButtonElement &&
+          (target === resetGameBtn || target === backToMenuBtn);
+        if (!isProtectedHeaderBtn) {
           event.preventDefault();
           lockCurrentNode();
           return;
